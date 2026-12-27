@@ -33,7 +33,7 @@ export function CodeForm({ action, factors, button, purpose, autoFocus }: CodeFo
             {factors.map((factor, index) => (
               <label
                 key={factor.id}
-                className="flex min-h-12 items-center justify-center rounded-md border border-input bg-card px-3 has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
+                className="relative flex min-h-12 items-center justify-center rounded-md border border-input bg-card px-3 has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
               >
                 <input
                   type="radio"

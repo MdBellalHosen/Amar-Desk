@@ -27,7 +27,7 @@ export function ThemePicker({ current }: { current: Theme }) {
       {OPTIONS.map(({ value, label, icon: Icon }) => (
         <label
           key={value}
-          className="flex min-h-18 flex-col items-center justify-center gap-1 rounded-md border bg-card px-2 text-center has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
+          className="relative flex min-h-18 flex-col items-center justify-center gap-1 rounded-md border bg-card px-2 text-center has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
         >
           <input
             type="radio"
