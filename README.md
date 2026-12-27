@@ -70,6 +70,21 @@ select id from auth.users where email = 'your-email@example.com';
 
 বাকি module-এর table পরে আলাদা migration-এ আসবে, একই policy দিয়ে।
 
+### 2ক. অথবা নিজের PC-তে, Docker দিয়ে
+
+শুধু নিজের computer-এ চালিয়ে দেখতে চাইলে Supabase account লাগে না। Docker Desktop খুলে:
+
+```bash
+npx supabase start    # প্রথমবার বড় download, পরে দ্রুত। Table-গুলো নিজে থেকে বসে
+npx supabase status   # URL ও Publishable key আবার দেখতে
+```
+
+1. `.env.local`-এ `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321` আর উপরে পাওয়া Publishable key বসান।
+2. `http://127.0.0.1:54323` খুলে Authentication → Users থেকে নিজের user যোগ করুন (password অন্তত ১২ অক্ষর), তারপর SQL Editor-এ ২ নম্বর ধাপের `app_owner`-এর SQL চালান। Sign-up আগে থেকেই বন্ধ।
+3. নতুন version নামানোর পর `npx supabase db push` চালান। এখানে `--remote` লাগবে না।
+
+`npx supabase stop` করলে data থেকে যায়। `npx supabase db reset` সব data মুছে ফেলে। এই data শুধু ওই PC-তে থাকে, iPhone থেকে খোলা যায় না। রোজকার ব্যবহারের জন্য উপরের ২ নম্বর ধাপ আর Vercel লাগবে।
+
 ### 3. Environment variables
 
 `.env.example` copy করে `.env.local` বানান। **প্রথম দুটো ছাড়া app চলে না।** বাকিগুলো না থাকলে শুধু সেই অংশ বন্ধ থাকে:
