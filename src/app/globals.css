@@ -1,0 +1,207 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* The look comes from a Bangla khata: green cloth cover, a white name plate,
+   ruled lines, and the red margin line down the left of every page. */
+
+@custom-variant dark {
+  &:where([data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where([data-theme="system"] *) {
+      @slot;
+    }
+  }
+}
+
+:root {
+  color-scheme: light;
+  --background: #f1f5f2;
+  --foreground: #13231d;
+  --card: #ffffff;
+  --card-foreground: #13231d;
+  --popover: #ffffff;
+  --popover-foreground: #13231d;
+  --primary: #0c5a44;
+  --primary-foreground: #ffffff;
+  --secondary: #e1eae5;
+  --secondary-foreground: #13231d;
+  --muted: #e1eae5;
+  --muted-foreground: #50615a;
+  --accent: #e0a93b;
+  --accent-foreground: #2a1d00;
+  --destructive: #a9231c;
+  --border: #cfdad4;
+  --input: #7c8f86;
+  --ring: #0c5a44;
+  --cover: #0b4a38;
+  --cover-spine: #083a2c;
+  --margin-line: #d9485f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    color-scheme: dark;
+    --background: #0f1b17;
+    --foreground: #e6efea;
+    --card: #17271f;
+    --card-foreground: #e6efea;
+    --popover: #17271f;
+    --popover-foreground: #e6efea;
+    --primary: #5ccba2;
+    --primary-foreground: #06231a;
+    --secondary: #22362d;
+    --secondary-foreground: #e6efea;
+    --muted: #22362d;
+    --muted-foreground: #a3b6ad;
+    --accent: #e6b65a;
+    --accent-foreground: #2a1d00;
+    --destructive: #ff9d94;
+    --border: #2c4037;
+    --input: #6f857b;
+    --ring: #5ccba2;
+    --cover: #0a2e24;
+    --cover-spine: #07231b;
+    --margin-line: #c2566a;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0f1b17;
+  --foreground: #e6efea;
+  --card: #17271f;
+  --card-foreground: #e6efea;
+  --popover: #17271f;
+  --popover-foreground: #e6efea;
+  --primary: #5ccba2;
+  --primary-foreground: #06231a;
+  --secondary: #22362d;
+  --secondary-foreground: #e6efea;
+  --muted: #22362d;
+  --muted-foreground: #a3b6ad;
+  --accent: #e6b65a;
+  --accent-foreground: #2a1d00;
+  --destructive: #ff9d94;
+  --border: #2c4037;
+  --input: #6f857b;
+  --ring: #5ccba2;
+  --cover: #0a2e24;
+  --cover-spine: #07231b;
+  --margin-line: #c2566a;
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", "Noto Sans Bengali Variable", system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-cover: var(--cover);
+  --color-cover-spine: var(--cover-spine);
+  --color-margin-line: var(--margin-line);
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+    outline-color: var(--ring);
+  }
+  html {
+    background: var(--background);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    line-height: 1.65; /* Bangla letters need the room above and below */
+    -webkit-tap-highlight-color: transparent;
+  }
+  h1,
+  h2 {
+    line-height: 1.35;
+    text-wrap: balance;
+  }
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* A ruled page. Each row has a margin column, the red double line, then the text. */
+  .khata {
+    position: relative;
+    border-block: 1px solid var(--border);
+    background: var(--card);
+  }
+  .khata::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: 3.25rem;
+    width: 4px;
+    border-inline: 1px solid var(--margin-line);
+    opacity: 0.75;
+    pointer-events: none;
+  }
+  .khata > li {
+    display: grid;
+    grid-template-columns: 3.25rem 1fr;
+    align-items: center;
+    min-height: 3.5rem;
+  }
+  .khata > li + li {
+    border-top: 1px solid var(--border);
+  }
+  .khata > li > :first-child {
+    justify-self: center;
+  }
+  .khata > li > :last-child {
+    padding: 0.625rem 1rem 0.625rem 1.25rem;
+    min-width: 0;
+  }
+
+  .page-enter {
+    animation: page-enter 180ms ease-out;
+  }
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

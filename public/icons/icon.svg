@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <clipPath id="r"><rect width="512" height="512" rx="112"/></clipPath><g clip-path="url(#r)"><path d="M0 0h512v512H0z" fill="#0b4a38"/><path d="M0 0h72v512H0z" fill="#07342a"/></g>
+  <g transform="translate(-57 -51) scale(1.2)">
+    <rect x="152" y="120" width="272" height="272" rx="12" fill="#ffffff"/>
+    <path d="M152 188h272M152 256h272M152 324h272" stroke="#b9cbc2" stroke-width="8"/>
+    <path d="M214 120v272M230 120v272" stroke="#d9485f" stroke-width="7"/>
+    <path d="M262 262l38 38 78-88" fill="none" stroke="#0b4a38" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>
