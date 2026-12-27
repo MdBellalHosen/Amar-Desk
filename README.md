@@ -2,7 +2,7 @@
 
 একজনের জন্য বানানো personal admin software। Password, document, attendance, balance, task আর AI chat এক জায়গায়। iPhone-এর Home Screen থেকে app-এর মতো চলে, আর Vercel ও Supabase-এর free plan-এ host করা যায়।
 
-> **অবস্থা:** Phase 0 শেষ। Phase 1-এর Dashboard, Balance, Attendance, Tasks, Quick Add, Password Vault ও Documents তৈরি। Analytics, Notes, Search, Backup ও Activity Log বাকি। পুরো requirement আছে [PRD.md](./PRD.md)-তে।
+> **অবস্থা:** Phase 0 ও Phase 1-এর সব module তৈরি। AI Chat, Budget, Bills আর reminder Phase 2-তে আসবে। পুরো requirement আছে [PRD.md](./PRD.md)-তে।
 
 ## কী কী থাকবে
 
@@ -43,7 +43,7 @@ cd Amar-Desk
 npm install
 ```
 
-Recharts, AI SDK আর web-push-এর মতো package যে phase-এ দরকার, তখন যোগ হবে।
+AI SDK আর web-push-এর মতো package যে phase-এ দরকার, তখন যোগ হবে।
 
 ### 2. Supabase
 
@@ -72,7 +72,7 @@ select id from auth.users where email = 'your-email@example.com';
 
 ### 3. Environment variables
 
-`.env.example` copy করে `.env.local` বানান। **Phase 0-এ শুধু প্রথম দুটো লাগে**, বাকিগুলো পরের phase-এর জন্য:
+`.env.example` copy করে `.env.local` বানান। **Phase 1 পর্যন্ত শুধু প্রথম দুটো লাগে**, বাকিগুলো পরের phase-এর জন্য:
 
 ```bash
 cp .env.example .env.local
@@ -126,7 +126,7 @@ npm run dev
 1. Private GitHub repo-তে push করুন, Vercel-এ import করুন।
 2. `.env.local`-এর সব variable Vercel-এর Environment Variables-এ দিন। `APP_URL`-এ আসল Vercel URL বসান। পরে `NEXT_PUBLIC_` variable বদলালে আবার deploy করতে হয়।
 3. Supabase-এর Authentication → URL Configuration-এ একই URL যোগ করুন।
-4. `/api/cron/daily` route তৈরি হওয়ার পর `vercel.json` দিন (Phase 0-এ লাগবে না):
+4. `/api/cron/daily` route তৈরি হওয়ার পর `vercel.json` দিন (এখনো লাগবে না):
 
 ```json
 {
@@ -207,6 +207,17 @@ Release-এর আগে PRD section 10-এর তালিকা মিলি�
 
 Supabase Free-তে automatic backup-এর ওপর ভরসা করা যাবে না। সপ্তাহে একবার app-এর Backup থেকে encrypted copy নামান।
 
+## Backup ও restore
+
+- **Backup নেওয়া:** More → Backup → "Backup বানান"। File browser-এ encrypt হয়, তারপর app নিজেই পুরোটা খুলে মিলিয়ে দেখে। ফোনের বাইরে কোথাও রাখুন।
+- **খুলতে যা লাগে:** যেদিন backup নিয়েছেন সেদিনের master password বা recovery key। দুটোই না থাকলে backup কাজে আসবে না।
+- **যা থাকে:** সব entry, note, task, হাজিরা, vault আর document-এর file। Trash-এর file ও Activity Log থাকে না।
+- **ফেরানো:** নতুন Supabase project খুলে Setup-এর ২ ও ৩ নম্বর ধাপ করুন, login করে wizard পার হন, তারপর Backup page-এ file দিন। শুধু একদম খালি account-এই ফেরানো যায়, তাই এখনকার data ভুলে মুছে যাবে না।
+- ফেরানোর মাঝপথে internet গেলে একই file আবার দিন, বাকি document থেকে শুরু হবে।
+- "আয় ও ব্যয়ের CSV" encrypted নয়।
+
+প্রথম backup নেওয়ার পর একবার "Backup পরীক্ষা"-য় file-টা দিয়ে দেখে নিন যে খোলে।
+
 ## সমস্যা হলে
 
 | সমস্যা | সমাধান |
@@ -216,7 +227,7 @@ Supabase Free-তে automatic backup-এর ওপর ভরসা করা �
 | AI বলছে limit শেষ | দৈনিক সীমা শেষ। পরে চেষ্টা করুন বা `AI_MODEL` বদলান |
 | Notification আসে না | App Home Screen থেকে খুলুন, iPhone Settings → Notifications দেখুন |
 | বড় file upload হয় না | File সরাসরি Supabase Storage-এ যাচ্ছে কি না দেখুন, Vercel route দিয়ে নয় |
-| 2FA ফোন হারিয়েছে | দ্বিতীয় TOTP factor ব্যবহার করুন। না থাকলে Supabase dashboard থেকে factor মুছুন |
+| 2FA ফোন হারিয়েছে | দ্বিতীয় TOTP factor দিয়ে login করে Settings থেকে পুরনোটা বাদ দিন। দ্বিতীয়টা না থাকলে Supabase dashboard থেকে factor মুছুন |
 
 ## কাজের ক্রম
 
