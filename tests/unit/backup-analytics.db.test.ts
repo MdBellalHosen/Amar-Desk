@@ -60,7 +60,12 @@ describe("Backup ও restore (M23)", () => {
     (await q<{ data: Record<string, Record<string, unknown>[]> }>("select public.export_data() as data"))[0].data;
 
   it("খালি database-এ সব ফেরে, balance আর repeat সহ", async () => {
-    await fill();
+    const { food, bkash } = await fill();
+    const bill = await newId(
+      "insert into public.bills (name, amount_minor, cycle, anchor, next_due_on, category_id) values ('Internet', 120000, 'monthly', '2026-12-05', '2026-12-05', $1)",
+      [food],
+    );
+    await run("select public.pay_bill($1, '2026-12-05', $2, 120000, '2026-12-05')", [bill, bkash]);
     const data = await exported(run);
     expect(JSON.stringify(data)).not.toContain(OWNER.id); // the backup is not tied to this account
 
@@ -177,6 +182,8 @@ describe("Search (M22)", () => {
   it("সব module-এ খোঁজে, সব শব্দ মিলতে হয়", async () => {
     await fill();
     expect(await found("খাবার")).toEqual(["transaction"]);
+    await run("insert into public.bills (name, amount_minor, cycle, anchor, next_due_on) values ('Hosting', 100, 'yearly', '2027-01-01', '2027-01-01')");
+    expect(await found("hosting")).toEqual(["bill"]);
     expect(await found("250.5")).toEqual(["transaction"]);
     expect(await found("CAPSTONE ewu")).toEqual(["note"]);
     expect(await found("বাজার memo")).toEqual(["document"]);

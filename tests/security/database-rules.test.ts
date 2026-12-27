@@ -33,6 +33,17 @@ const seed: Record<string, string> = {
   activity_log: `insert into public.activity_log (user_id, action) values ('${OWNER.id}', 'login')`,
   recurring_entries: `insert into public.recurring_entries (user_id, type, account_id, amount_minor, repeat_rule, anchor, next_on)
     values ('${OWNER.id}', 'expense', '${id(1)}', 100, 'monthly', '2099-01-01', '2099-01-01')`,
+  bills: `insert into public.bills (user_id, name, amount_minor, cycle, anchor, next_due_on)
+    values ('${OWNER.id}', 'x', 100, 'monthly', '2099-01-01', '2099-01-01')`,
+  reminders: `insert into public.reminders (user_id, source_type, remind_at) values ('${OWNER.id}', 'daily', now())`,
+  push_subscriptions: `insert into public.push_subscriptions (user_id, endpoint, p256dh, auth)
+    values ('${OWNER.id}', 'https://web.push.apple.com/x', '${"A".repeat(87)}', '${"A".repeat(22)}')`,
+  chat_threads: `insert into public.chat_threads (id, user_id, title) values ('${id(6)}', '${OWNER.id}', 'x')`,
+  chat_messages: `insert into public.chat_messages (id, user_id, thread_id, role, content)
+    values ('${id(7)}', '${OWNER.id}', '${id(6)}', 'user', 'x')`,
+  chat_proposals: `insert into public.chat_proposals (user_id, message_id, kind, payload)
+    values ('${OWNER.id}', '${id(7)}', 'task', '{}')`,
+  ai_usage: `insert into public.ai_usage (user_id, model) values ('${OWNER.id}', 'x')`,
   vault_items: `insert into public.vault_items (id, user_id, ciphertext, iv)
     values ('${id(3)}', '${OWNER.id}', '${"A".repeat(24)}', '${"C".repeat(16)}')`,
   documents: `insert into public.documents (id, user_id, storage_path, mode, category, size, title, mime_type)
@@ -158,6 +169,21 @@ describe("PRD section 10: 2FA ছাড়া কোনো table বা file প
     for (const sql of ["update public.activity_log set action = 'other'", "delete from public.activity_log"]) {
       await expect(runAs(db, ownerWith2fa, (tx) => tx.query(sql))).rejects.toThrow(/permission denied/);
     }
+  });
+
+  it("Reminder-এর function শুধু cron route চালাতে পারে, Admin-এর session-ও না", async () => {
+    for (const call of ["claim_reminders()", "release_reminders('{}')", "claim_daily()"]) {
+      for (const [, caller] of [["Admin", ownerWith2fa] as const, ...blocked]) {
+        await expect(runAs(db, caller, (tx) => tx.query(`select * from public.${call}`))).rejects.toThrow(/permission denied/);
+      }
+    }
+    await expect(runAs(db, ownerWith2fa, (tx) => tx.query("delete from public.reminders"))).rejects.toThrow(/permission denied/);
+  });
+
+  it("AI-এর জন্য Vault বা Journal চালু করাই যায় না", async () => {
+    const allow = (scope: string) => runAs(db, ownerWith2fa, (tx) => tx.query("update public.settings set ai_scopes = $1", [[scope]]));
+    await allow("money");
+    for (const scope of ["vault", "journal", "locked"]) await expect(allow(scope)).rejects.toThrow(/settings_ai_scopes_known/);
   });
 
   it("Admin অন্য কারও নামে row লিখতে পারে না", async () => {
