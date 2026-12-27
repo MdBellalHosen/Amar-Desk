@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAccess, getSessionStatus, listAuthenticators, requireAal2 } from "@/lib/auth/session";
+import { masterKeySchema, recoveryKeySchema } from "@/lib/crypto/wrapped-key-schema";
 import { toLatinDigits } from "@/lib/digits";
 import { isAcceptablePassword } from "@/lib/password-rules";
 import { createClient } from "@/lib/supabase/server";
@@ -157,26 +158,7 @@ export async function changeSetupPassword(password: string, current?: string): P
   return { ok: true };
 }
 
-const wrappedKey = <T extends z.ZodType>(kdf_params: T) =>
-  z.strictObject({
-    salt: z.base64().min(22).max(64),
-    kdf_params,
-    wrapped_key: z.base64().length(64),
-    iv: z.base64().length(16),
-  });
-
-const onboardingKeys = z.strictObject({
-  master: wrappedKey(
-    z.strictObject({
-      kdf: z.literal("argon2id"),
-      v: z.literal(1),
-      memoryKiB: z.int().min(64 * 1024),
-      iterations: z.int().min(3),
-      parallelism: z.int().min(1).max(4),
-    }),
-  ),
-  recovery: wrappedKey(z.strictObject({ kdf: z.literal("hkdf-sha256"), v: z.literal(1) })),
-});
+const onboardingKeys = z.strictObject({ master: masterKeySchema, recovery: recoveryKeySchema });
 
 /** Takes only wrapped keys. The strict schema refuses anything else, such as a stray password. */
 export async function saveVaultKeys(input: z.input<typeof onboardingKeys>): Promise<FormState> {

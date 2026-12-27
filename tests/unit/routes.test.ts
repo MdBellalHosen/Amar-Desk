@@ -28,12 +28,17 @@ describe("কোন অবস্থায় কোন page খোলে", () =>
 
 describe("Content Security Policy", () => {
   it("production-এ বাইরের script, eval বা nonce ছাড়া inline script চলে না", () => {
-    const csp = contentSecurityPolicy("abc", { dev: false, https: true });
+    const csp = contentSecurityPolicy("abc", {
+      dev: false,
+      https: true,
+      supabaseUrl: "https://abc.supabase.co",
+    });
     const scripts = csp.split("; ").find((rule) => rule.startsWith("script-src "))!;
     expect(scripts).toBe("script-src 'self' 'nonce-abc' 'strict-dynamic' 'wasm-unsafe-eval'");
-    expect(csp).toContain("connect-src 'self';");
+    expect(csp).toContain("connect-src 'self' https://abc.supabase.co/storage/v1/object/;");
     expect(csp).toContain("frame-ancestors 'none'");
-    expect(csp).not.toMatch(/https?:|\*/);
+    expect(csp.match(/https?:/g)).toHaveLength(1);
+    expect(csp).not.toContain("*");
   });
 });
 
