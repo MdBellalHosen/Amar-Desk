@@ -2,7 +2,7 @@
 
 একজনের জন্য বানানো personal admin software। Password, document, attendance, balance, task আর AI chat এক জায়গায়। iPhone-এর Home Screen থেকে app-এর মতো চলে, আর Vercel ও Supabase-এর free plan-এ host করা যায়।
 
-> **অবস্থা:** Phase 0 শেষ। Phase 1-এর Dashboard, Balance, Attendance, Tasks ও Quick Add তৈরি। Vault, Documents, Analytics, Notes, Search, Backup ও Activity Log বাকি। পুরো requirement আছে [PRD.md](./PRD.md)-তে।
+> **অবস্থা:** Phase 0 শেষ। Phase 1-এর Dashboard, Balance, Attendance, Tasks, Quick Add, Password Vault ও Documents তৈরি। Analytics, Notes, Search, Backup ও Activity Log বাকি। পুরো requirement আছে [PRD.md](./PRD.md)-তে।
 
 ## কী কী থাকবে
 
@@ -161,7 +161,7 @@ src/
     auth/              কে কোন page দেখতে পারে
     supabase/          server client
     ai/                model, tool, permission (Phase 2)
-public/                icon, sw.js, offline page
+public/                icon, sw.js, offline page, pdfjs/ (build-এ নিজে তৈরি হয়)
 scripts/               Supabase যাচাই
 supabase/migrations/   table ও database rule
 tests/                 unit, security, end-to-end
@@ -170,7 +170,7 @@ tests/                 unit, security, end-to-end
 ## Security নিয়ম
 
 1. প্রতিটি নতুন table-এ Row Level Security ও PRD 6.3-এর policy থাকতে হবে।
-2. Vault data browser-এ encrypt হয়ে তবেই বাইরে যাবে।
+2. Vault data ও Locked document browser-এ encrypt হয়ে তবেই বাইরে যাবে। Encrypt করার code শুধু `src/lib/crypto`-তে থাকবে।
 3. Vault, Locked document ও Journal-এর জন্য AI tool বানানো নিষেধ।
 4. `SUPABASE_SECRET_KEY` শুধু `api/cron`-এ ব্যবহার হবে।
 5. Password, key বা decrypted data log করা নিষেধ।
