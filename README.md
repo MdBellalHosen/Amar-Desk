@@ -83,6 +83,8 @@ npx supabase status   # URL ও Publishable key আবার দেখতে
 2. `http://127.0.0.1:54323` খুলে Authentication → Users থেকে নিজের user যোগ করুন (password অন্তত ১২ অক্ষর), তারপর SQL Editor-এ ২ নম্বর ধাপের `app_owner`-এর SQL চালান। Sign-up আগে থেকেই বন্ধ।
 3. নতুন version নামানোর পর `npx supabase db push` চালান। এখানে `--remote` লাগবে না।
 
+PC-তে notification দেখতে `npm run dev`-এর বদলে `npm run build` তারপর `npm start` চালান, আর Chrome-এ Settings থেকে চালু করুন। `npm run dev`-এ notification কাজ করে না।
+
 `npx supabase stop` করলে data থেকে যায়। `npx supabase db reset` সব data মুছে ফেলে। এই data শুধু ওই PC-তে থাকে, iPhone থেকে খোলা যায় না। রোজকার ব্যবহারের জন্য উপরের ২ নম্বর ধাপ আর Vercel লাগবে।
 
 ### 3. Environment variables
@@ -105,8 +107,7 @@ cp .env.example .env.local
 Key বানানো:
 
 ```bash
-npx web-push generate-vapid-keys   # VAPID key জোড়া
-openssl rand -hex 32               # CRON_SECRET
+npm run keys   # VAPID key তিনটা ও CRON_SECRET বানিয়ে .env.local-এ বসায়, কিছু দেখায় না
 ```
 
 Groq key নিন [console.groq.com](https://console.groq.com) থেকে, আর সেখানকার Data Controls-এ **Zero Data Retention** চালু করুন। Card দেবেন না, free plan-ই যথেষ্ট।
