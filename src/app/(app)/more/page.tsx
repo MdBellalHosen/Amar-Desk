@@ -1,4 +1,4 @@
-import { ChevronRight, Smartphone } from "lucide-react";
+import { CalendarCheck, ChevronRight, ListChecks, Smartphone } from "lucide-react";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -11,6 +11,11 @@ import { asTheme, THEME_COOKIE } from "@/lib/theme";
 
 export const metadata: Metadata = { title: "More" };
 
+const MODULES = [
+  { href: "/tasks", label: "Tasks", icon: ListChecks },
+  { href: "/attendance", label: "Attendance", icon: CalendarCheck },
+];
+
 export default async function MorePage() {
   await requireAdmin();
   const authenticators = await listAuthenticators();
@@ -19,6 +24,20 @@ export default async function MorePage() {
   return (
     <>
       <PageTitle title="More" />
+
+      <nav aria-label="Module" className="mb-9">
+        <ul className="khata">
+          {MODULES.map(({ href, label, icon: Icon }) => (
+            <li key={href}>
+              <Icon aria-hidden className="size-5.5 text-primary" />
+              <Link href={href} className="flex items-center justify-between gap-3">
+                {label}
+                <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
       <section aria-labelledby="theme" className="mb-9 px-4 md:px-0">
         <h2 id="theme" className="mb-2 text-xl font-semibold">Theme</h2>

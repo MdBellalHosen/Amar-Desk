@@ -1,0 +1,142 @@
+"use client";
+
+import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, Scale } from "lucide-react";
+import { useState } from "react";
+import { ConfirmButton } from "@/components/confirm-button";
+import { FormError } from "@/components/form-error";
+import { toast } from "@/components/toast";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { useSubmit } from "@/components/use-submit";
+import { friendlyDate } from "@/lib/dates";
+import { groupBy } from "@/lib/group";
+import { formatTaka } from "@/lib/money";
+import { cn } from "@/lib/utils";
+import { deleteEntry } from "./actions";
+import { type EntryDraft, EntryForm } from "./entry-form";
+import type { Account, Category, MoneyChoices, Transaction } from "./types";
+
+type EntryListProps = {
+  transactions: Transaction[];
+  accounts: Account[];
+  categories: Category[];
+  choices: MoneyChoices;
+  today: string;
+};
+
+/** One line per entry. The two saved sides of a transfer show as a single line. */
+export function EntryList({ transactions, accounts, categories, choices, today }: EntryListProps) {
+  const [opened, setOpened] = useState<Transaction>();
+  const accountName = new Map(accounts.map((account) => [account.id, account.name]));
+  const categoryName = new Map(categories.map((category) => [category.id, category.name]));
+  const otherSide = new Map(
+    transactions.filter((t) => t.type === "transfer_in").map((t) => [t.transfer_id, t.account_id]),
+  );
+
+  const lines = transactions.filter((t) => t.type !== "transfer_in");
+  const days = groupBy(lines, (t) => t.occurred_on);
+
+  function draft(t: Transaction): EntryDraft {
+    return {
+      ...t,
+      kind: t.type === "transfer_out" ? "transfer" : (t.type as "income" | "expense"),
+      to_account_id: otherSide.get(t.transfer_id) ?? "",
+    };
+  }
+
+  // An entry in an archived account or category must still show its own choice while editing.
+  function choicesFor(t: Transaction): MoneyChoices {
+    const used = [t.account_id, otherSide.get(t.transfer_id)];
+    return {
+      ...choices,
+      accounts: accounts.filter((a) => !a.archived_at || used.includes(a.id)),
+      categories: categories.filter((c) => !c.archived_at || c.id === t.category_id),
+    };
+  }
+
+  return (
+    <>
+      {days.map(([date, entries]) => (
+        <section key={date} aria-label={friendlyDate(date, today)} className="mb-5">
+          <h3 className="mb-1.5 px-4 font-medium text-muted-foreground md:px-0">{friendlyDate(date, today)}</h3>
+          <ul className="khata">
+            {entries.map((t) => {
+              const incoming = t.type === "income" || t.type === "adjustment_in";
+              const transfer = t.type === "transfer_out";
+              const adjustment = t.type.startsWith("adjustment");
+              const Icon = transfer ? ArrowRightLeft : adjustment ? Scale : incoming ? ArrowDownLeft : ArrowUpRight;
+              const account = accountName.get(t.account_id);
+              const title = transfer
+                ? `${account} থেকে ${accountName.get(otherSide.get(t.transfer_id) ?? "")}`
+                : adjustment
+                  ? "Balance মেলানো"
+                  : (t.category_id && categoryName.get(t.category_id)) || (incoming ? "আয়" : "ব্যয়");
+              const detail = [!transfer && account, t.note].filter(Boolean).join(", ");
+              return (
+                <li key={t.id}>
+                  <Icon aria-hidden className={cn("size-5", incoming ? "text-primary" : "text-muted-foreground")} />
+                  <button
+                    type="button"
+                    onClick={() => setOpened(t)}
+                    className="flex h-full w-full items-center justify-between gap-3 text-left"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate">{title}</span>
+                      {detail && <span className="block truncate text-sm text-muted-foreground">{detail}</span>}
+                    </span>
+                    <span
+                      className={cn("shrink-0 font-medium tabular-nums", incoming && "text-primary")}
+                    >
+                      {transfer ? "" : incoming ? "+" : "−"}
+                      {formatTaka(t.amount_minor)}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+
+      <Sheet open={Boolean(opened)} onOpenChange={(open) => !open && setOpened(undefined)}>
+        {opened && (
+          <SheetContent title={opened.type.startsWith("adjustment") ? "Balance মেলানো" : "Entry বদলান"}>
+            <div className="mt-4">
+              {opened.type.startsWith("adjustment") ? (
+                <DeleteAdjustment entry={opened} onDone={() => setOpened(undefined)} />
+              ) : (
+                <EntryForm
+                  choices={choicesFor(opened)}
+                  today={today}
+                  entry={draft(opened)}
+                  onDone={() => setOpened(undefined)}
+                />
+              )}
+            </div>
+          </SheetContent>
+        )}
+      </Sheet>
+    </>
+  );
+}
+
+function DeleteAdjustment({ entry, onDone }: { entry: Transaction; onDone: () => void }) {
+  const { submit, error, pending } = useSubmit(deleteEntry, () => {
+    toast("মোছা হয়েছে");
+    onDone();
+  });
+  return (
+    <div className="space-y-4">
+      <p>
+        হাতে গোনা টাকার সঙ্গে মেলাতে {formatTaka(entry.amount_minor)}{" "}
+        {entry.type === "adjustment_in" ? "যোগ" : "বাদ"} হয়েছিল।
+      </p>
+      <FormError>{error}</FormError>
+      <ConfirmButton
+        label="মুছে ফেলুন"
+        question="মুছলে balance আগের হিসাবে ফিরবে। মুছবেন?"
+        disabled={pending}
+        onConfirm={() => submit({ id: entry.id, transfer_id: null })}
+      />
+    </div>
+  );
+}

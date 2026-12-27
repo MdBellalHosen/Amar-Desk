@@ -1,12 +1,15 @@
 "use client";
 
-import { House, type LucideIcon, Menu, MessageCircle, Plus, Wallet } from "lucide-react";
+import { House, type LucideIcon, Menu, MessageCircle, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 type Tab = { href: string; label: string; icon: LucideIcon };
+
+/** Pages that are opened from More, so More stays lit while they are open. */
+const UNDER_MORE = ["/tasks", "/attendance"];
 
 const BEFORE: Tab[] = [
   { href: "/", label: "Home", icon: House },
@@ -18,7 +21,7 @@ const AFTER: Tab[] = [
 ];
 
 /** Five tabs at the bottom of a phone. A sidebar from 768px up. */
-export function Navigation() {
+export function Navigation({ quickAdd }: { quickAdd: ReactNode }) {
   return (
     <nav
       aria-label="প্রধান menu"
@@ -30,7 +33,7 @@ export function Navigation() {
           <TabLink key={tab.href} {...tab} />
         ))}
         <li className="grid place-items-center md:order-first md:mb-3 md:block">
-          <QuickAdd />
+          {quickAdd}
         </li>
         {AFTER.map((tab) => (
           <TabLink key={tab.href} {...tab} />
@@ -42,7 +45,10 @@ export function Navigation() {
 
 function TabLink({ href, label, icon: Icon }: Tab) {
   const path = usePathname();
-  const active = href === "/" ? path === "/" : path.startsWith(href);
+  const active =
+    href === "/"
+      ? path === "/"
+      : path.startsWith(href) || (href === "/more" && UNDER_MORE.some((page) => path.startsWith(page)));
   return (
     <li>
       <Link
@@ -58,23 +64,5 @@ function TabLink({ href, label, icon: Icon }: Tab) {
         {label}
       </Link>
     </li>
-  );
-}
-
-function QuickAdd() {
-  return (
-    <Sheet>
-      <SheetTrigger
-        aria-label="নতুন যোগ করুন"
-        className="grid size-13 place-items-center rounded-full bg-accent text-accent-foreground transition-transform duration-150 active:scale-95 md:flex md:size-auto md:h-11 md:w-full md:gap-3 md:rounded-md md:px-3"
-      >
-        <Plus aria-hidden className="size-6 md:size-5" />
-        <span className="hidden font-medium md:inline">যোগ করুন</span>
-      </SheetTrigger>
-      <SheetContent
-        title="নতুন যোগ করুন"
-        description="Phase 1-এ এখান থেকে সরাসরি খরচ, attendance আর task যোগ করা যাবে। এখনো এগুলো তৈরি হয়নি।"
-      />
-    </Sheet>
   );
 }
