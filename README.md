@@ -2,7 +2,7 @@
 
 একজনের জন্য বানানো personal admin software। Password, document, attendance, balance, task আর AI chat এক জায়গায়। iPhone-এর Home Screen থেকে app-এর মতো চলে, আর Vercel ও Supabase-এর free plan-এ host করা যায়।
 
-> **অবস্থা:** এখনো code লেখা হয়নি। এই README হলো project setup-এর পরিকল্পনা। পুরো requirement আছে [PRD.md](./PRD.md)-তে।
+> **অবস্থা:** Phase 0 তৈরি: login, 2FA, setup wizard, database rule, layout ও PWA। বাকি module এখনো নেই। পুরো requirement আছে [PRD.md](./PRD.md)-তে।
 
 ## কী কী থাকবে
 
@@ -35,19 +35,15 @@
 
 ## Setup
 
-### 1. Project তৈরি
+### 1. Project নামানো
 
 ```bash
-npx create-next-app@latest amar-desk --typescript --tailwind --eslint --app --src-dir
-cd amar-desk
-npx shadcn@latest init
-npm install @supabase/supabase-js @supabase/ssr ai @ai-sdk/react @ai-sdk/groq \
-  motion recharts lucide-react hash-wasm zod react-hook-form @hookform/resolvers \
-  date-fns web-push
-npm install -D supabase vitest @playwright/test @types/web-push
+git clone https://github.com/MdBellalHosen/Amar-Desk.git
+cd Amar-Desk
+npm install
 ```
 
-`README.md` ও `PRD.md` project folder-এ রাখুন।
+Recharts, AI SDK আর web-push-এর মতো package যে phase-এ দরকার, তখন যোগ হবে।
 
 ### 2. Supabase
 
@@ -55,11 +51,9 @@ npm install -D supabase vitest @playwright/test @types/web-push
 2. Authentication settings-এ নতুন user sign-up **বন্ধ** করুন।
 3. Authentication → Users থেকে `your-email@example.com` দিয়ে user যোগ করুন, সঙ্গে একটি লম্বা random temporary password। প্রথম login-এ app নতুন password চাইবে।
 4. API Keys থেকে **publishable** ও **secret** key নিন। পুরনো `anon` ও `service_role` key ব্যবহার করবেন না, Supabase এগুলো বন্ধ করে দিচ্ছে।
-5. প্রথম migration file বানান, তাতে PRD section 6.3-এর SQL বসান, তারপর চালান:
+5. Table, policy আর private file bucket বসান। সব `supabase/migrations/`-এ লেখা আছে (PRD section 6.3):
 
 ```bash
-npx supabase init
-npx supabase migration new init    # তৈরি হওয়া file-এ 6.3-এর SQL দিন
 npx supabase login
 npx supabase link --project-ref YOUR_PROJECT_REF
 npx supabase db push
@@ -76,7 +70,13 @@ select id from auth.users where email = 'your-email@example.com';
 
 ### 3. Environment variables
 
-Project folder-এ `.env.local` বানান:
+`.env.example` copy করে `.env.local` বানান। **Phase 0-এ শুধু প্রথম দুটো লাগে**, বাকিগুলো পরের phase-এর জন্য:
+
+```bash
+cp .env.example .env.local
+```
+
+পুরো তালিকা:
 
 ```bash
 # Browser-এ যেতে পারে
@@ -111,19 +111,20 @@ Groq console-এর Data Controls-এ **Zero Data Retention** চালু ক�
 ### 4. Local-এ চালানো
 
 ```bash
+npm run check:supabase   # sign-up বন্ধ কি না, login ছাড়া কিছু পড়া যায় কি না
 npm run dev
 ```
 
-`http://localhost:3000` খুলুন। প্রথম login-এর পর setup wizard ধাপে ধাপে নেবে: 2FA → নতুন password → master password → recovery key।
+`http://localhost:3000` খুলুন। প্রথম login-এর পর setup wizard ধাপে ধাপে নেবে: 2FA → নতুন password → master password → recovery key → backup authenticator। Recovery key মেলানোর আগে বন্ধ করলে পরেরবার নতুন password-এর ধাপ থেকে শুরু হবে।
 
 > Recovery key কাগজে লিখে নিরাপদ জায়গায় রাখুন। Master password ও recovery key দুটোই হারালে vault কেউ খুলতে পারবে না, Supabase বা Vercel-ও না।
 
 ### 5. Vercel-এ deploy
 
 1. Private GitHub repo-তে push করুন, Vercel-এ import করুন।
-2. `.env.local`-এর সব variable Vercel-এর Environment Variables-এ দিন। `APP_URL`-এ আসল Vercel URL বসান।
+2. `.env.local`-এর সব variable Vercel-এর Environment Variables-এ দিন। `APP_URL`-এ আসল Vercel URL বসান। পরে `NEXT_PUBLIC_` variable বদলালে আবার deploy করতে হয়।
 3. Supabase-এর Authentication → URL Configuration-এ একই URL যোগ করুন।
-4. `vercel.json` দিন:
+4. `/api/cron/daily` route তৈরি হওয়ার পর `vercel.json` দিন (Phase 0-এ লাগবে না):
 
 ```json
 {
@@ -138,7 +139,7 @@ npm run dev
 1. **Safari**-তে Vercel URL খুলুন।
 2. Share → **Add to Home Screen** → Add।
 3. Home Screen-এর icon থেকে app খুলে login করুন।
-4. Settings → "Notification চালু করুন" চাপুন। Notification শুধু Home Screen থেকে খোলা app-এ কাজ করে।
+4. Phase 2-এর পর: Settings → "Notification চালু করুন" চাপুন। Notification শুধু Home Screen থেকে খোলা app-এ কাজ করে।
 
 ## Folder structure
 
@@ -147,17 +148,19 @@ src/
   app/
     (auth)/            login, 2FA, setup wizard
     (app)/             dashboard, vault, documents, money, ...
-    api/chat/          AI chat
-    api/cron/          daily, reminders
+    api/chat/          AI chat (Phase 2)
+    api/cron/          daily, reminders (পরে)
     manifest.ts        PWA manifest
   proxy.ts             session refresh ও login check
   components/          UI, chart, animation
   features/            প্রতিটি module-এর code
   lib/
     crypto/            vault encryption
-    supabase/          server client, signed upload
-    ai/                model, tool, permission
-public/                icon, sw.js
+    auth/              কে কোন page দেখতে পারে
+    supabase/          server client
+    ai/                model, tool, permission (Phase 2)
+public/                icon, sw.js, offline page
+scripts/               Supabase যাচাই
 supabase/migrations/   table ও database rule
 tests/                 unit, security, end-to-end
 ```
@@ -174,14 +177,19 @@ tests/                 unit, security, end-to-end
 
 ## Test
 
-`package.json`-এ script যোগ করুন: `"test": "vitest run"`, `"test:e2e": "playwright test"`।
-
 ```bash
 npm run lint
-npm test
-npm run test:e2e
+npm run typecheck
+npm test                           # encryption ও database rule
+npx playwright install chromium    # শুধু প্রথমবার
+npm run test:e2e                   # browser-এ login, 2FA, setup, offline
 npm run build
+npm run check:supabase             # আসল Supabase project যাচাই
 ```
+
+`npm test` আর `npm run test:e2e` চালাতে Supabase account বা Docker লাগে না। Database rule পরীক্ষা হয় আসল Postgres-এ, আমাদের migration দিয়ে। তবে e2e-তে Supabase-এর login server-টা নকল (`tests/support/fake-supabase.mts`), তাই আসল project-এও একবার পুরো setup চালিয়ে দেখুন।
+
+নতুন table বানালে `tests/security/database-rules.test.ts`-এর `seed`-এ যোগ করুন, না হলে test fail করবে।
 
 Release-এর আগে PRD section 10-এর তালিকা মিলিয়ে নিন।
 
