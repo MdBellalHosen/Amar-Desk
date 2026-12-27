@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 type Tab = { href: string; label: string; icon: LucideIcon };
 
 /** Pages that are opened from More, so More stays lit while they are open. */
-const UNDER_MORE = ["/tasks", "/attendance"];
+const UNDER_MORE = ["/tasks", "/attendance", "/vault", "/documents"];
 
 const BEFORE: Tab[] = [
   { href: "/", label: "Home", icon: House },

@@ -1,4 +1,4 @@
-import { CalendarCheck, ChevronRight, ListChecks, Smartphone } from "lucide-react";
+import { CalendarCheck, ChevronRight, FolderLock, KeyRound, ListChecks, Smartphone } from "lucide-react";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -12,6 +12,8 @@ import { asTheme, THEME_COOKIE } from "@/lib/theme";
 export const metadata: Metadata = { title: "More" };
 
 const MODULES = [
+  { href: "/vault", label: "Password Vault", icon: KeyRound },
+  { href: "/documents", label: "Documents", icon: FolderLock },
   { href: "/tasks", label: "Tasks", icon: ListChecks },
   { href: "/attendance", label: "Attendance", icon: CalendarCheck },
 ];
