@@ -178,7 +178,7 @@ test("Trash: ফেরানো যায়, ৩০ দিন পর file স�
   await sql("update public.documents set deleted_at = now() - interval '31 days'");
   await page.reload();
   await expect.poll(files).toBe(0);
-  expect(await sql("select 1 from public.documents")).toEqual([]);
+  await expect.poll(async () => (await sql("select 1 from public.documents")).length).toBe(0); // the row goes last
 });
 
 test("ভুল ধরনের বা বেশি বড় file নেয় না, আর মাঝপথে থামা upload দেখায় না", async ({ page }) => {

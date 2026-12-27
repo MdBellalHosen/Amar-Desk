@@ -14,7 +14,7 @@ export const TEMPORARY_PASSWORD = "temporary-password-9f2k";
 type Aal = "aal1" | "aal2";
 type Factor = { id: string; friendly_name: string; status: "verified" | "unverified"; secret: string; created_at: string };
 type User = { id: string; email: string; password: string; factors: Factor[] };
-type Session = { id: string; userId: string; aal: Aal; refreshToken: string };
+type Session = { id: string; userId: string; aal: Aal; refreshToken: string; factorId?: string };
 type Claims = { sub: string; aal: Aal; session_id: string; exp: number };
 
 const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
@@ -29,6 +29,7 @@ let files: Map<string, Buffer>; // what really lies in the storage bucket
 let tickets: Map<string, { path: string; until: number }>;
 
 async function reset() {
+  await db?.close(); // each one holds a whole Postgres in memory
   db = await createTestDb();
   sessions = [];
   log = [];
@@ -133,7 +134,8 @@ async function auth(path: string, url: URL, request: IncomingMessage, body: Reco
     return [200, publicUser(user)];
   }
   if (path === "/logout") {
-    sessions = sessions.filter((item) => item !== session);
+    const others = url.searchParams.get("scope") === "others";
+    sessions = sessions.filter((item) => (others ? item === session || item.userId !== user.id : item !== session));
     return [204];
   }
   if (path === "/factors" && method === "POST") {
@@ -164,6 +166,8 @@ async function auth(path: string, url: URL, request: IncomingMessage, body: Reco
   if (method === "DELETE") {
     if (factor.status === "verified" && session.aal !== "aal2") return authError(403, "insufficient_aal");
     user.factors = user.factors.filter((item) => item !== factor);
+    // Like the real one: a session that was opened with this authenticator needs a code again.
+    for (const item of sessions) if (item.factorId === factor.id) Object.assign(item, { aal: "aal1", factorId: undefined });
     return [200, { id: factor.id }];
   }
   if (action === "challenge") {
@@ -174,6 +178,7 @@ async function auth(path: string, url: URL, request: IncomingMessage, body: Reco
     if (!valid) return authError(422, "mfa_verification_failed", "Invalid TOTP code entered");
     factor.status = "verified";
     session.aal = "aal2";
+    session.factorId = factor.id;
     return [200, sessionBody(session, user)];
   }
   return authError(404, "not_found");
@@ -201,8 +206,15 @@ async function rest(path: string, url: URL, request: IncomingMessage, body: unkn
   const rows = await runAs(db, role, async (tx) => {
     if (path.startsWith("/rpc/")) {
       const args = Object.entries(body as object).map(([key, value]) => `${name(key)} => ${bind(value)}`);
-      const sql = `select * from public.${name(path.slice(5))}(${args})`;
-      return (await tx.query<Json>(asJson(sql), params)).rows[0].rows;
+      const call = `public.${name(path.slice(5))}(${args})`;
+      const { rows: found } = await tx.query<{ proretset: boolean; nothing: boolean }>(
+        "select proretset, prorettype = 'void'::regtype as nothing from pg_proc where pronamespace = 'public'::regnamespace and proname = $1",
+        [path.slice(5)],
+      );
+      // A function that returns a table gives rows. Any other gives its one value, without a wrapper.
+      if (found[0]?.proretset) return (await tx.query<Json>(asJson(`select * from ${call}`), params)).rows[0].rows;
+      const { rows: [{ value }] } = await tx.query<{ value: unknown }>(`select ${call} as value`, params);
+      return found[0]?.nothing ? null : value;
     }
 
     const table = `public.${name(path.slice(1))}`;
@@ -269,6 +281,7 @@ async function rest(path: string, url: URL, request: IncomingMessage, body: unkn
     return [];
   });
 
+  if (!Array.isArray(rows)) return rows === null ? [204] : [200, rows];
   if (!request.headers.accept?.includes("vnd.pgrst.object")) return [200, rows];
   if (rows.length === 1) return [200, rows[0]];
   return [406, { code: "PGRST116", message: "not one row", details: `The result contains ${rows.length} rows`, hint: null }];
@@ -310,6 +323,7 @@ async function storage(path: string, url: URL, request: IncomingMessage, raw: Bu
     const body = Buffer.from(await (form.get("") as File).arrayBuffer());
     if (body.length > 21 * 1024 * 1024) return [413, { statusCode: "413", error: "Payload too large", message: "too large" }];
     files.set(file, body);
+    await db.query("delete from storage.objects where name = $1", [file]);
     await db.query("insert into storage.objects (bucket_id, name) values ('documents', $1)", [file]);
     return [200, { Key: `documents/${file}` }];
   }
@@ -371,7 +385,7 @@ createServer(async (request, response) => {
     } else if (url.pathname === "/test/log") {
       reply = [200, log];
     } else if (url.pathname === "/test/dump") {
-      const tables = await Promise.all(["settings", "vault_keys", "vault_items", "documents", "transactions"].map((t) => db.query(`select * from public.${t}`)));
+      const tables = await Promise.all(["settings", "vault_keys", "vault_items", "documents", "transactions", "notes", "activity_log"].map((t) => db.query(`select * from public.${t}`)));
       reply = [200, tables.map((t) => t.rows)];
     } else if (url.pathname === "/test/files") {
       reply = [200, [...files].map(([path, body]) => ({ path, size: body.length, base64: body.subarray(0, 4096).toString("base64") }))];
