@@ -293,23 +293,24 @@ Vault Key --AES-256-GCM--> প্রতিটি vault item, Journal, Locked fil
 | `attendance_places` | name, weekdays, sessions_per_day, target_percent, count_late, archived_at |
 | `attendance_records` | place_id, date, session_no, status, note |
 | `accounts` | name, type, opening_minor, currency, last4, archived_at |
-| `transactions` | account_id, type, amount_minor, category_id, transfer_id, occurred_on, note, receipt_id, recurring_id |
+| `transactions` | account_id, type, amount_minor, category_id, transfer_id, occurred_on, note, receipt_id, recurring_id, bill_id, bill_due_on |
 | `recurring_entries` | type, account_id, category_id, amount_minor, note, repeat_rule, anchor, next_on |
 | `categories` | name, kind, color, icon |
 | `budgets` | category_id, month, limit_minor |
 | `loans`, `loan_payments` | person, direction, amount_minor, due_on |
-| `bills` | name, amount_minor, cycle, next_due_on |
+| `bills` | name, amount_minor, cycle, anchor, next_due_on, account_id, category_id, remind_days, note |
 | `goals` | title, target, current, due_on |
 | `tasks` | title, priority, due_on, due_time, repeat_rule, subtasks, note, project_id (Phase 2), done_at |
-| `reminders` | source_type, source_id, remind_at, sent_at |
+| `reminders` | source_type, source_id, remind_at, sent_at। যা পাঠানো হয়ে গেছে তার খাতা, লেখে শুধু cron |
 | `notes` | title, body (Markdown), tags, pinned_at, version |
 | `projects`, `contacts`, `bookmarks` | module অনুযায়ী |
 | `habits`, `habit_logs` | name, frequency / date |
 | `journal_entries` | ciphertext, iv, entry_date |
 | `courses`, `study_logs` | title, progress / minutes |
-| `chat_threads`, `chat_messages` | role, content, tool_name |
+| `chat_threads`, `chat_messages` | title / role, content |
+| `chat_proposals` | message_id, kind, payload, status (waiting/saved/dismissed)। AI-এর বানানো card |
 | `ai_usage` | date, model, requests, tokens |
-| `push_subscriptions` | endpoint, p256dh, auth |
+| `push_subscriptions` | endpoint, p256dh, auth, device |
 | `activity_log` | action, entity, device (গোপন মান ছাড়া)। শুধু যোগ ও পড়া যায়, বদলানো বা মোছা যায় না, তাই `updated_at` নেই |
 
 **Constraint:** `attendance_records (place_id, date, session_no)`, `budgets (category_id, month)` ও `push_subscriptions (endpoint)` unique। `amount_minor > 0`। Locked document-এর আসল নাম `title`-এ নয়, encrypted metadata-তে থাকবে।
