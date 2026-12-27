@@ -1,5 +1,5 @@
 // Fills in the keys that nobody hands out, because each installation makes its own: VAPID and CRON_SECRET.
-// With Supabase running in Docker it also copies the local secret key. Values go straight into
+// With Supabase running in Docker it also copies the local address and both local keys. Values go straight into
 // .env.local and are never printed. A value that is already there is never changed.
 // Run: npm run keys
 
@@ -22,6 +22,27 @@ function set(name, value) {
 }
 const say = (ok, name, words) => console.log(`${ok ? "✓" : "✗"} ${name}: ${words}`);
 let missing = false;
+
+// Supabase in Docker, unless the file already points at a real project.
+const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost)[:/]/;
+const address = get("NEXT_PUBLIC_SUPABASE_URL");
+const isLocal = address === "" || LOCAL.test(`${address}/`);
+const docker = isLocal ? (spawnSync("npx supabase status -o env", { shell: true, encoding: "utf8" }).stdout ?? "") : "";
+const fromDocker = (name, shape) => new RegExp(`^${name}="?(${shape})"?\\s*$`, "m").exec(docker)?.[1];
+
+if (/^(sb_publishable_|eyJ)[\w.-]+$/.test(get("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY")) && address) {
+  say(true, "Supabase-এর ঠিকানা ও Publishable key", "আগে থেকেই আছে, বদলানো হয়নি");
+} else {
+  const key = fromDocker("PUBLISHABLE_KEY", "sb_publishable_[\\w-]+");
+  if (key) {
+    set("NEXT_PUBLIC_SUPABASE_URL", fromDocker("API_URL", "http[^\"\\s]+") ?? "http://127.0.0.1:54321");
+    set("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", key);
+  } else missing = true;
+  const why = isLocal
+    ? "পাওয়া যায়নি। Docker Desktop খুলে npx supabase start চালান, তারপর আবার npm run keys"
+    : "Supabase dashboard → Settings → API Keys থেকে Publishable key নিয়ে .env.local-এ বসান";
+  say(Boolean(key), "Supabase-এর ঠিকানা ও Publishable key", key ? "Docker-এর Supabase থেকে নেওয়া হয়েছে" : why);
+}
 
 // The two halves belong together, so one without the other is a mistake for the Admin to look at.
 const halves = [get("NEXT_PUBLIC_VAPID_PUBLIC_KEY"), get("VAPID_PRIVATE_KEY")];
@@ -57,15 +78,13 @@ if (get("CRON_SECRET").length >= 16) {
   say(true, "CRON_SECRET", "বানানো হয়েছে");
 }
 
-const local = /^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(`${get("NEXT_PUBLIC_SUPABASE_URL")}/`);
 if (get("SUPABASE_SECRET_KEY")) {
   say(true, "SUPABASE_SECRET_KEY", "আগে থেকেই আছে, বদলানো হয়নি");
-} else if (local) {
-  const { stdout } = spawnSync("npx supabase status -o env", { shell: true, encoding: "utf8" });
-  const key = /sb_secret_[\w-]+/.exec(stdout ?? "")?.[0];
+} else if (isLocal) {
+  const key = fromDocker("SECRET_KEY", "sb_secret_[\\w-]+");
   if (key) set("SUPABASE_SECRET_KEY", key);
   else missing = true;
-  say(Boolean(key), "SUPABASE_SECRET_KEY", key ? "Docker-এর Supabase থেকে নেওয়া হয়েছে" : "পাওয়া যায়নি। npx supabase start চালিয়ে আবার চেষ্টা করুন");
+  say(Boolean(key), "SUPABASE_SECRET_KEY", key ? "Docker-এর Supabase থেকে নেওয়া হয়েছে" : "পাওয়া যায়নি, উপরের কারণেই");
 } else {
   missing = true;
   say(false, "SUPABASE_SECRET_KEY", "Supabase dashboard → Settings → API Keys থেকে secret key নিয়ে .env.local-এ নিজে বসান");

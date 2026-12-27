@@ -79,7 +79,7 @@ npx supabase start    # প্রথমবার বড় download, পরে �
 npx supabase status   # URL ও Publishable key আবার দেখতে
 ```
 
-1. `.env.local`-এ `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321` আর উপরে পাওয়া Publishable key বসান।
+1. `npm run keys` চালান। এটা `.env.local` বানিয়ে Supabase-এর ঠিকানা আর সব key নিজে বসিয়ে দেয়। শুধু Groq key হাতে বসাতে হয়।
 2. `http://127.0.0.1:54323` খুলে Authentication → Users থেকে নিজের user যোগ করুন (password অন্তত ১২ অক্ষর), তারপর SQL Editor-এ ২ নম্বর ধাপের `app_owner`-এর SQL চালান। Sign-up আগে থেকেই বন্ধ।
 3. নতুন version নামানোর পর `npx supabase db push` চালান। এখানে `--remote` লাগবে না।
 

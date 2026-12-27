@@ -1,19 +1,25 @@
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, it } from "vitest";
+import { expect, it as test } from "vitest";
 
+const it = test.skipIf(process.platform === "win32"); // the stand-in for the Supabase CLI is a shell script
 const script = fileURLToPath(new URL("../../scripts/make-keys.mjs", import.meta.url));
 const example = fileURLToPath(new URL("../../.env.example", import.meta.url));
 
-function run(env: string | null, typed: string) {
+/** `docker`: what "npx supabase status -o env" would print. Left out: Supabase is not running. */
+function run(env: string | null, typed: string, docker = "") {
   const cwd = mkdtempSync(join(tmpdir(), "keys-"));
   copyFileSync(example, join(cwd, ".env.example"));
   if (env !== null) writeFileSync(join(cwd, ".env.local"), env);
+  mkdirSync(join(cwd, "bin"));
+  writeFileSync(join(cwd, "bin/npx"), `#!/bin/sh\ncat <<'END'\n${docker}\nEND\n`);
+  chmodSync(join(cwd, "bin/npx"), 0o755);
   const go = (input: string) => {
-    const { stdout, status } = spawnSync(process.execPath, [script], { cwd, input, encoding: "utf8" });
+    const PATH = `${join(cwd, "bin")}:${process.env.PATH}`;
+    const { stdout, status } = spawnSync(process.execPath, [script], { cwd, input, encoding: "utf8", env: { ...process.env, PATH } });
     const file = readFileSync(join(cwd, ".env.local"), "utf8");
     const value = (name: string) => new RegExp(`^${name}=(.*?)\\r?$`, "m").exec(file)?.[1];
     return { stdout, status, file, value };
@@ -23,7 +29,7 @@ function run(env: string | null, typed: string) {
 
 it("npm run keys: যা নেই বানায়, যা আছে ছোঁয় না, আর কিছু দেখায় না", () => {
   const { first, again } = run(
-    "NEXT_PUBLIC_SUPABASE_URL=https://abc.supabase.co\r\nGROQ_API_KEY=mine\r\nVAPID_SUBJECT=mailto:your-email@example.com\r\nSUPABASE_SECRET_KEY=sb_secret_x",
+    "NEXT_PUBLIC_SUPABASE_URL=https://abc.supabase.co\r\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_x\r\nGROQ_API_KEY=mine\r\nVAPID_SUBJECT=mailto:your-email@example.com\r\nSUPABASE_SECRET_KEY=sb_secret_x",
     "me@mail.test\n",
   );
   expect(first.status).toBe(0);
@@ -46,5 +52,24 @@ it("npm run keys: .env.local না থাকলে বানায়, আর �
   expect(first.value("CRON_SECRET")).toHaveLength(64);
   expect(first.value("VAPID_SUBJECT")).toBe("mailto:your-email@example.com");
   expect(first.stdout).toMatch(/✗ VAPID_SUBJECT/);
-  expect(first.stdout).toMatch(/✗ SUPABASE_SECRET_KEY: Supabase dashboard/);
+  expect(first.stdout).toMatch(/✗ Supabase-এর ঠিকানা ও Publishable key: পাওয়া যায়নি/);
+  expect(first.stdout).toMatch(/✗ SUPABASE_SECRET_KEY/);
+});
+
+const DOCKER = ['API_URL="http://127.0.0.1:54321"', 'PUBLISHABLE_KEY="sb_publishable_local-1"', 'SECRET_KEY="sb_secret_local-1"', 'JWT_SECRET="x"'].join("\n");
+
+it("npm run keys: Docker চালু থাকলে Supabase-এর ঠিকানা ও দুই key নিজে নেয়", () => {
+  const { first } = run("NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=এখানে_publishable_key\n", "me@mail.test\n", DOCKER);
+  expect(first.status).toBe(0);
+  expect(first.value("NEXT_PUBLIC_SUPABASE_URL")).toBe("http://127.0.0.1:54321");
+  expect(first.value("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY")).toBe("sb_publishable_local-1");
+  expect(first.value("SUPABASE_SECRET_KEY")).toBe("sb_secret_local-1");
+  expect(run(null, "me@mail.test\n", DOCKER).first.status).toBe(0); // nothing prepared by hand
+});
+
+it("npm run keys: আসল project-এর ঠিকানায় Docker-এর key বসায় না", () => {
+  const { first } = run("NEXT_PUBLIC_SUPABASE_URL=https://abc.supabase.co\n", "me@mail.test\n", DOCKER);
+  expect(first.status).toBe(1);
+  expect(first.file).not.toContain("local-1");
+  expect(first.stdout).toMatch(/Settings → API Keys থেকে Publishable key/);
 });
