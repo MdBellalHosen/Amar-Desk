@@ -1,18 +1,24 @@
-import { type Block, type Inline, parseMarkdown } from "@/lib/markdown";
+import { type Block, type Inline, parseMarkdown, withoutLinks } from "@/lib/markdown";
 
-type NoteBodyProps = { source: string; onToggle: (line: number) => void };
+type NoteBodyProps = {
+  source: string;
+  /** Left out: the boxes only show their state. */
+  onToggle?: (line: number) => void;
+  /** Off for text the Admin did not write: a link could carry private words to another site. */
+  links?: boolean;
+};
 
-export function NoteBody({ source, onToggle }: NoteBodyProps) {
+export function NoteBody({ source, onToggle, links = true }: NoteBodyProps) {
   return (
     <div className="space-y-3 break-words">
-      {parseMarkdown(source).map((block, index) => (
+      {(links ? parseMarkdown(source) : parseMarkdown(source).map(withoutLinks)).map((block, index) => (
         <BlockView key={index} block={block} onToggle={onToggle} />
       ))}
     </div>
   );
 }
 
-function BlockView({ block, onToggle }: { block: Block; onToggle: (line: number) => void }) {
+function BlockView({ block, onToggle }: { block: Block; onToggle?: (line: number) => void }) {
   switch (block.type) {
     case "heading": {
       // The note's own title is the h1 of the page.
@@ -48,7 +54,8 @@ function BlockView({ block, onToggle }: { block: Block; onToggle: (line: number)
                 <input
                   type="checkbox"
                   checked={item.checked}
-                  onChange={() => onToggle(item.line)}
+                  disabled={!onToggle}
+                  onChange={() => onToggle?.(item.line)}
                   className="size-6 shrink-0 accent-primary"
                 />
                 <span className={item.checked ? "text-muted-foreground line-through" : undefined}>
