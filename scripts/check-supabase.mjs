@@ -5,7 +5,10 @@
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "");
 const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 if (!url || !key) {
-  console.error(".env.local-এ NEXT_PUBLIC_SUPABASE_URL ও NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY বসান।");
+  console.error(
+    ".env.local file-টা নেই, বা তাতে NEXT_PUBLIC_SUPABASE_URL ও NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY বসানো নেই।\n" +
+      "cp .env.example .env.local চালিয়ে মান দুটো বসান। কোথায় পাবেন: README, Setup-এর ২ ও ৩।",
+  );
   process.exit(1);
 }
 
@@ -68,7 +71,7 @@ try {
     report(
       status === 401 || status === 403,
       `Login ছাড়া ${table} পড়া যায় না`,
-      missing ? "Table নেই। npx supabase db push চালান।" : `Server বলেছে ${status}: ${JSON.stringify(body)?.slice(0, 120)}`,
+      missing ? "Table নেই। npm run db:push চালান।" : `Server বলেছে ${status}: ${JSON.stringify(body)?.slice(0, 120)}`,
     );
   }
 

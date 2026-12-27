@@ -53,11 +53,13 @@ npm install
 
 ```bash
 npx supabase login
-npx supabase link --project-ref YOUR_PROJECT_REF
-npx supabase db push
+npx supabase link YOUR_PROJECT_REF
+npm run db:push
 ```
 
-   নতুন version নামানোর পর প্রতিবার `npx supabase db push` আবার চালান, তাতে শুধু নতুন table যোগ হয়।
+   `YOUR_PROJECT_REF` হলো dashboard-এর ঠিকানায় `/project/`-এর পরের ২০ অক্ষর। `link` একবারই লাগে।
+
+   নতুন version নামানোর পর প্রতিবার `npm run db:push` আবার চালান, তাতে শুধু নতুন table যোগ হয়। এর বদলে শুধু `npx supabase db push` লিখলে CLI নিজের computer-এর database খোঁজে, আসল project-এ যায় না।
 
 6. SQL Editor-এ একবার চালিয়ে নিজেকে একমাত্র Admin করুন:
 
