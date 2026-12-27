@@ -58,3 +58,23 @@ export async function setUp(page: Page) {
   await expect(page).toHaveURL("/setup/backup");
   return { secret, recoveryKey: groups.join("-") };
 }
+
+export const sheet = (page: Page) => page.getByRole("dialog");
+
+/** Runs SQL behind the app's back: to move time forward, or to act as someone who got into the database. */
+export async function sql<T = Record<string, unknown>>(query: string): Promise<T[]> {
+  const response = await fetch(`${SUPABASE}/test/sql`, { method: "POST", body: JSON.stringify({ sql: query }) });
+  if (!response.ok) throw new Error(await response.text());
+  return response.json() as Promise<T[]>;
+}
+
+/** Everything the server side has: every request it got, every table, and the start of every stored file. */
+export async function everythingOnTheServer(): Promise<string> {
+  const parts = await Promise.all(["log", "dump", "files"].map((name) => fetch(`${SUPABASE}/test/${name}`).then((r) => r.text())));
+  return parts.join("\n");
+}
+
+export async function unlock(page: Page, password = MASTER_PASSWORD) {
+  await page.getByLabel("Master password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Vault খুলুন" }).click();
+}

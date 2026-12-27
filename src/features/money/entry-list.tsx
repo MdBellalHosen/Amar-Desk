@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, Scale } from "lucide-react";
+import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, Paperclip, Scale } from "lucide-react";
 import { useState } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { FormError } from "@/components/form-error";
@@ -83,6 +83,7 @@ export function EntryList({ transactions, accounts, categories, choices, today }
                       <span className="block truncate">{title}</span>
                       {detail && <span className="block truncate text-sm text-muted-foreground">{detail}</span>}
                     </span>
+                    {t.receipt_id && <Paperclip aria-label="Receipt আছে" className="ml-auto size-4 shrink-0 text-muted-foreground" />}
                     <span
                       className={cn("shrink-0 font-medium tabular-nums", incoming && "text-primary")}
                     >

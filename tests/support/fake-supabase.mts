@@ -25,11 +25,15 @@ let db: PGlite;
 let users: User[];
 let sessions: Session[];
 let log: { method: string; path: string; body: string }[];
+let files: Map<string, Buffer>; // what really lies in the storage bucket
+let tickets: Map<string, { path: string; until: number }>;
 
 async function reset() {
   db = await createTestDb();
   sessions = [];
   log = [];
+  files = new Map();
+  tickets = new Map();
   users = [OWNER, STRANGER].map((user) => ({ ...user, password: TEMPORARY_PASSWORD, factors: [] }));
 }
 
@@ -251,8 +255,9 @@ async function rest(path: string, url: URL, request: IncomingMessage, body: unkn
     if (request.method === "PATCH") {
       if (!conditions.length) throw new Error("update without a filter");
       const changes = Object.entries(body as object).map(([key, value]) => `${name(key)} = ${bindColumn(key, value)}`);
-      await tx.query(`update ${table} set ${changes}${where()}`, params);
-      return [];
+      const returning = url.searchParams.get("select")?.split(",").map(name);
+      const sql = `update ${table} set ${changes}${where()}${returning ? ` returning ${returning}` : ""}`;
+      return (await tx.query<Record<string, unknown>>(sql, params)).rows;
     }
 
     const items = (Array.isArray(body) ? body : [body]) as Record<string, unknown>[];
@@ -269,13 +274,96 @@ async function rest(path: string, url: URL, request: IncomingMessage, body: unkn
   return [406, { code: "PGRST116", message: "not one row", details: `The result contains ${rows.length} rows`, hint: null }];
 }
 
+/** Storage: signed addresses in and out, with our own policy on storage.objects deciding who gets one. */
+async function storage(path: string, url: URL, request: IncomingMessage, raw: Buffer): Promise<Reply | Buffer> {
+  const { method } = request;
+  const who = caller(request);
+  const role = who ? ({ role: "authenticated", ...who.claims } as const) : ({ role: "anon" } as const);
+  const ticket = (file: string, seconds: number) => {
+    const token = randomUUID();
+    tickets.set(token, { path: file, until: Date.now() + seconds * 1000 });
+    return token;
+  };
+  const valid = (file: string) => {
+    const found = tickets.get(url.searchParams.get("token") ?? "");
+    return found?.path === file && found.until > Date.now();
+  };
+  const visible = (file: string) =>
+    runAs(db, role, async (tx) => (await tx.query("select 1 from storage.objects where name = $1", [file])).rows.length > 0);
+  const missing: Reply = [404, { statusCode: "404", error: "not_found", message: "Object not found" }];
+  const after = (prefix: string) => decodeURIComponent(path.slice(prefix.length));
+
+  const upload = "/object/upload/sign/documents/";
+  if (path.startsWith(upload) && method === "POST") {
+    const file = after(upload);
+    // The insert policy decides. The row appears for real when the file arrives.
+    await runAs(db, role, async (tx) => {
+      await tx.query("insert into storage.objects (bucket_id, name) values ('documents', $1)", [file]);
+      await tx.rollback();
+    });
+    return [200, { url: `/object/upload/sign/documents/${file}?token=${ticket(file, 7200)}` }];
+  }
+  if (path.startsWith(upload) && method === "PUT") {
+    const file = after(upload);
+    if (!valid(file)) return [400, { statusCode: "400", error: "InvalidJWT", message: "invalid token" }];
+    const form = await new Response(new Uint8Array(raw), { headers: { "content-type": request.headers["content-type"]! } }).formData();
+    const body = Buffer.from(await (form.get("") as File).arrayBuffer());
+    if (body.length > 21 * 1024 * 1024) return [413, { statusCode: "413", error: "Payload too large", message: "too large" }];
+    files.set(file, body);
+    await db.query("insert into storage.objects (bucket_id, name) values ('documents', $1)", [file]);
+    return [200, { Key: `documents/${file}` }];
+  }
+
+  const sign = "/object/sign/documents/";
+  if (path.startsWith(sign) && method === "POST") {
+    const file = after(sign);
+    if (!(await visible(file))) return missing;
+    const { expiresIn } = JSON.parse(raw.toString()) as { expiresIn: number };
+    return [200, { signedURL: `/object/sign/documents/${file}?token=${ticket(file, expiresIn)}` }];
+  }
+  if (path.startsWith(sign) && method === "GET") {
+    return valid(after(sign)) && files.has(after(sign)) ? files.get(after(sign))! : missing;
+  }
+
+  const info = "/object/info/documents/";
+  if (path.startsWith(info)) {
+    const file = after(info);
+    return (await visible(file)) ? [200, { name: file, size: files.get(file)!.length }] : missing;
+  }
+  if (path === "/object/documents" && method === "DELETE") {
+    const { prefixes } = JSON.parse(raw.toString()) as { prefixes: string[] };
+    for (const file of prefixes) {
+      const gone = await runAs(db, role, async (tx) =>
+        (await tx.query("delete from storage.objects where name = $1 returning name", [file])).rows.length > 0,
+      );
+      if (gone) files.delete(file);
+    }
+    return [200, []];
+  }
+  return missing;
+}
+
 await reset();
 createServer(async (request, response) => {
-  let text = "";
-  for await (const chunk of request) text += chunk;
+  const chunks: Buffer[] = [];
+  for await (const chunk of request) chunks.push(chunk as Buffer);
+  const raw = Buffer.concat(chunks);
   const url = new URL(request.url!, BASE);
+  // Storage answers pages on any site; what protects a file is its signed address.
+  response.setHeader("access-control-allow-origin", "*");
+  response.setHeader("access-control-allow-headers", "apikey, x-upsert, content-type");
+  response.setHeader("access-control-allow-methods", "GET, PUT, POST, DELETE");
+  if (request.method === "OPTIONS") return void response.writeHead(204).end();
+
   let reply: Reply;
   try {
+    if (url.pathname.startsWith("/storage/v1")) {
+      const answer = await storage(url.pathname.slice(11), url, request, raw);
+      if (Buffer.isBuffer(answer)) return void response.writeHead(200).end(answer);
+      response.writeHead(answer[0], { "content-type": "application/json" });
+      return void response.end(JSON.stringify(answer[1]));
+    }
+    const text = raw.toString();
     const body = text ? JSON.parse(text) : {};
     if (url.pathname === "/test/reset") {
       await reset();
@@ -283,8 +371,12 @@ createServer(async (request, response) => {
     } else if (url.pathname === "/test/log") {
       reply = [200, log];
     } else if (url.pathname === "/test/dump") {
-      const tables = await Promise.all(["settings", "vault_keys", "transactions"].map((t) => db.query(`select * from public.${t}`)));
+      const tables = await Promise.all(["settings", "vault_keys", "vault_items", "documents", "transactions"].map((t) => db.query(`select * from public.${t}`)));
       reply = [200, tables.map((t) => t.rows)];
+    } else if (url.pathname === "/test/files") {
+      reply = [200, [...files].map(([path, body]) => ({ path, size: body.length, base64: body.subarray(0, 4096).toString("base64") }))];
+    } else if (url.pathname === "/test/sql") {
+      reply = [200, (await db.query(body.sql)).rows]; // lets a test move time or damage a row
     } else {
       log.push({ method: request.method!, path: url.pathname, body: text });
       reply = url.pathname.startsWith("/auth/v1")

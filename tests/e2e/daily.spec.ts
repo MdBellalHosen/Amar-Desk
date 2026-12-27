@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 import { monthOf, todayInDhaka, WEEKDAYS } from "../../src/lib/dates";
-import { setUp, SUPABASE, watchForErrors } from "./helpers";
+import { setUp, sheet, SUPABASE, watchForErrors } from "./helpers";
 
 let problems: string[];
 
@@ -13,7 +13,6 @@ test.beforeEach(async ({ page, request }) => {
 });
 test.afterEach(() => expect(problems).toEqual([]));
 
-const sheet = (page: Page) => page.getByRole("dialog");
 const quickAdd = (page: Page) => page.getByRole("button", { name: "নতুন যোগ করুন" }).click();
 const save = (page: Page) => sheet(page).getByRole("button", { name: "Save করুন" }).click();
 const closed = (page: Page) => expect(sheet(page)).toHaveCount(0);

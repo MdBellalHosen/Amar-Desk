@@ -35,6 +35,7 @@ export type Transaction = {
   transfer_id: string | null;
   occurred_on: string;
   note: string | null;
+  receipt_id: string | null;
 };
 
 export type MoneyChoices = { accounts: Account[]; categories: Category[]; lastAccountId: string | null };

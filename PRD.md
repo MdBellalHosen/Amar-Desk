@@ -289,11 +289,11 @@ Vault Key --AES-256-GCM--> প্রতিটি vault item, Journal, Locked fil
 | `settings` | theme, timezone (`Asia/Dhaka`), currency, onboarding_done, ai_scopes, hide_balance, dashboard_order |
 | `vault_keys` | type (master/recovery/passkey), salt, kdf_params, wrapped_key, iv |
 | `vault_items` | ciphertext, iv, version |
-| `documents` | storage_path, mode (normal/locked), title, category, size, expires_on, deleted_at |
+| `documents` | storage_path, mode (normal/locked), title, mime_type, tags, category, folder, size, expires_on, file_iv, meta_ciphertext, meta_iv, version, uploaded_at, deleted_at |
 | `attendance_places` | name, weekdays, sessions_per_day, target_percent, count_late, archived_at |
 | `attendance_records` | place_id, date, session_no, status, note |
 | `accounts` | name, type, opening_minor, currency, last4, archived_at |
-| `transactions` | account_id, type, amount_minor, category_id, transfer_id, occurred_on, note |
+| `transactions` | account_id, type, amount_minor, category_id, transfer_id, occurred_on, note, receipt_id |
 | `categories` | name, kind, color, icon |
 | `budgets` | category_id, month, limit_minor |
 | `loans`, `loan_payments` | person, direction, amount_minor, due_on |

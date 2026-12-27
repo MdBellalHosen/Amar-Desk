@@ -127,6 +127,7 @@ const entryInput = z.discriminatedUnion("kind", [
     category_id: optionalId,
     occurred_on: day,
     note,
+    receipt_id: z.uuid().optional(), // left out: the receipt stays as it was
   }),
   z.strictObject({
     kind: z.literal("transfer"),
@@ -167,6 +168,7 @@ export async function saveEntry(input: EntryInput): Promise<ActionResult> {
     category_id: entry.category_id,
     occurred_on: entry.occurred_on,
     note: entry.note,
+    ...(entry.receipt_id ? { receipt_id: entry.receipt_id } : {}),
   };
   const { error } = entry.id
     ? await supabase.from("transactions").update(row).eq("id", entry.id)

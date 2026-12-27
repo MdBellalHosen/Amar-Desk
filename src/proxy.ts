@@ -34,6 +34,7 @@ export async function proxy(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID());
   const csp = contentSecurityPolicy(nonce, {
     dev: process.env.NODE_ENV === "development",
+    supabaseUrl: env.url,
     https: (request.headers.get("x-forwarded-proto") ?? request.nextUrl.protocol).startsWith("https"),
   });
 
@@ -61,6 +62,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|icons/|sw\\.js$|offline\\.html$|manifest\\.webmanifest$|favicon\\.ico$).*)",
+    "/((?!_next/static|_next/image|icons/|pdfjs/|sw\\.js$|offline\\.html$|manifest\\.webmanifest$|favicon\\.ico$).*)",
   ],
 };
