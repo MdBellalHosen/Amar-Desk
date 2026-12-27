@@ -29,7 +29,7 @@ export async function getTransactions(month: string): Promise<Transaction[]> {
   return rows<Transaction>(
     supabase
       .from("transactions")
-      .select("id,account_id,type,amount_minor,category_id,transfer_id,occurred_on,note")
+      .select("id,account_id,type,amount_minor,category_id,transfer_id,occurred_on,note,receipt_id")
       .gte("occurred_on", monthStart(month))
       .lt("occurred_on", monthStart(addMonths(month, 1)))
       .order("occurred_on", { ascending: false })

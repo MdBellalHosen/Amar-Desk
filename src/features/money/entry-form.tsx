@@ -1,5 +1,7 @@
 "use client";
 
+import { Paperclip } from "lucide-react";
+import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { Choice } from "@/components/choice";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -10,8 +12,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { useSubmit } from "@/components/use-submit";
+import { saveReceipt } from "@/features/documents/receipt";
 import { takaInput } from "@/lib/money";
-import { deleteEntry, saveEntry } from "./actions";
+import { deleteEntry, type EntryInput, saveEntry } from "./actions";
 import type { MoneyChoices } from "./types";
 
 type Kind = "expense" | "income" | "transfer";
@@ -26,6 +29,7 @@ export type EntryDraft = {
   transfer_id: string | null;
   occurred_on: string;
   note: string | null;
+  receipt_id: string | null;
 };
 
 type EntryFormProps = { choices: MoneyChoices; today: string; entry?: EntryDraft; onDone: () => void };
@@ -40,10 +44,18 @@ export function EntryForm({ choices, today, entry, onDone }: EntryFormProps) {
   const { accounts, categories, lastAccountId } = choices;
   const [kind, setKind] = useState<Kind>(entry?.kind ?? "expense");
   const [category, setCategory] = useState(entry?.category_id ?? "");
-  const saving = useSubmit(saveEntry, () => {
-    toast(entry ? "বদল save হয়েছে" : "যোগ হয়েছে");
-    onDone();
-  });
+  const [receipt, setReceipt] = useState<File>();
+  const saving = useSubmit(
+    async (input: EntryInput) => {
+      if (!receipt || input.kind === "transfer") return saveEntry(input);
+      const saved = await saveReceipt(receipt, input.occurred_on);
+      return "error" in saved ? saved : saveEntry({ ...input, receipt_id: saved.id });
+    },
+    () => {
+      toast(entry ? "বদল save হয়েছে" : "যোগ হয়েছে");
+      onDone();
+    },
+  );
   const deleting = useSubmit(deleteEntry, () => {
     toast("মোছা হয়েছে");
     onDone();
@@ -153,6 +165,27 @@ export function EntryForm({ choices, today, entry, onDone }: EntryFormProps) {
       <Field label="Note">
         {(id) => <Input id={id} name="note" autoComplete="off" maxLength={500} defaultValue={entry?.note ?? ""} />}
       </Field>
+      {kind !== "transfer" && (
+        <div className="flex flex-wrap items-center gap-x-4">
+          <label className="relative -ml-3 inline-flex min-h-11 max-w-full items-center gap-2 rounded-md px-3 font-medium text-primary has-focus-visible:outline-2">
+            <Paperclip aria-hidden className="size-5 shrink-0" />
+            <span className="truncate">
+              {receipt ? receipt.name : entry?.receipt_id ? "Receipt বদলান" : "Receipt-এর ছবি দিন"}
+            </span>
+            <input
+              type="file"
+              accept=".jpg,.jpeg,.png,.heic,.heif,.pdf"
+              onChange={(event) => setReceipt(event.target.files?.[0])}
+              className="sr-only"
+            />
+          </label>
+          {entry?.receipt_id && !receipt && (
+            <Link href={`/documents/${entry.receipt_id}`} className="inline-flex min-h-11 items-center font-medium text-primary">
+              Receipt দেখুন
+            </Link>
+          )}
+        </div>
+      )}
       <FormError>{saving.error ?? deleting.error}</FormError>
       <Button type="submit" className="w-full" disabled={saving.pending || deleting.pending}>
         {saving.pending ? "Save হচ্ছে…" : "Save করুন"}

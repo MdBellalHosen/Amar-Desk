@@ -10,7 +10,9 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",
-    "check:supabase": "node --env-file=.env.local scripts/check-supabase.mjs"
+    "check:supabase": "node --env-file=.env.local scripts/check-supabase.mjs",
+    "predev": "node scripts/copy-pdfjs-assets.mjs",
+    "prebuild": "node scripts/copy-pdfjs-assets.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.1",
@@ -23,6 +25,7 @@
     "hash-wasm": "^4.13.0",
     "lucide-react": "^1.96.0",
     "next": "16.5.3",
+    "pdfjs-dist": "^6.5.438",
     "radix-ui": "^1.10.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
