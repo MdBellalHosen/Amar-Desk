@@ -9,7 +9,7 @@ import { rows } from "@/lib/query";
 import { createClient } from "@/lib/supabase/server";
 
 export type SearchHit = {
-  kind: "transaction" | "task" | "note" | "document" | "place";
+  kind: "transaction" | "task" | "note" | "document" | "place" | "bill";
   id: string;
   title: string;
   detail: string | null;

@@ -30,7 +30,7 @@ async function migrate() {
   return db;
 }
 
-export type Caller = { role: "anon" | "authenticated"; sub?: string; aal?: "aal1" | "aal2" };
+export type Caller = { role: "anon" | "authenticated" | "service_role"; sub?: string; aal?: "aal1" | "aal2" };
 
 /** Runs SQL the way the Supabase API does: as an API role, with the caller's JWT claims. */
 export function runAs<T>(db: PGlite, caller: Caller, work: (tx: Transaction) => Promise<T>) {

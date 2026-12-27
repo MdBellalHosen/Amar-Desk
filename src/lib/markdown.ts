@@ -86,6 +86,26 @@ export function parseMarkdown(source: string): Block[] {
   return blocks;
 }
 
+const plain = (parts: Inline[]): Inline[] =>
+  parts.map((part) => (part.type === "link" ? { type: "text", text: part.text === part.href ? part.text : `${part.text} (${part.href})` } : part));
+
+/** The same block, with every link as ordinary text and its address in sight. */
+export function withoutLinks(block: Block): Block {
+  switch (block.type) {
+    case "heading":
+      return { ...block, content: plain(block.content) };
+    case "paragraph":
+    case "quote":
+      return { ...block, lines: block.lines.map(plain) };
+    case "list":
+      return { ...block, items: block.items.map(plain) };
+    case "checklist":
+      return { ...block, items: block.items.map((item) => ({ ...item, content: plain(item.content) })) };
+    default:
+      return block;
+  }
+}
+
 export function toggleCheck(source: string, line: number): string {
   const lines = source.split("\n");
   lines[line] = lines[line].replace(/\[([ xX])\]/, (_, mark: string) => (mark === " " ? "[x]" : "[ ]"));
@@ -93,14 +113,14 @@ export function toggleCheck(source: string, line: number): string {
 }
 
 /** One quiet line for the list of notes. */
-export const plainPreview = (source: string) =>
+export const plainPreview = (source: string, length = 160) =>
   source
     .replace(/^\s*[-*]\s+\[[ xX]\]\s?/gm, "")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
     .replace(/[*`#>]+/g, "")
     .replace(/\s+/g, " ")
     .trim()
-    .slice(0, 160);
+    .slice(0, length);
 
 /** Puts `before` in front of every line that the selection touches, or takes it away again. */
 export function togglePrefix(text: string, from: number, to: number, before: string) {

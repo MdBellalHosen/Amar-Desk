@@ -4,6 +4,7 @@ const LABELS: Record<string, string> = {
   accounts: "account",
   transactions: "আয় ও ব্যয়ের entry",
   recurring_entries: "recurring entry",
+  bills: "bill",
   attendance_records: "হাজিরা",
   tasks: "task",
   notes: "note",

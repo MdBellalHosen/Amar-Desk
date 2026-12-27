@@ -184,7 +184,11 @@ export async function saveVaultKeys(input: z.input<typeof onboardingKeys>): Prom
 }
 
 /** Later password changes. The current password is asked again, so an unlocked phone is not enough. */
-export async function changeLoginPassword(input: { current: string; next: string }): Promise<FormState> {
+export async function changeLoginPassword(input: {
+  current: string;
+  next: string;
+  endpoint?: string;
+}): Promise<FormState> {
   await requireAdmin();
   const { current, next } = input;
   if (typeof next !== "string" || next.length > 200 || !isAcceptablePassword(next)) {
@@ -210,15 +214,24 @@ export async function changeLoginPassword(input: { current: string; next: string
   if (error?.code === "weak_password") return { error: "Supabase এই password দুর্বল বলছে। অন্য একটা দিন।" };
   if (error) return { error: serviceProblem(error) ?? "Password বদলানো গেল না। আবার চেষ্টা করুন।" };
   await supabase.auth.signOut({ scope: "others" });
+  await forgetOtherDevices(input.endpoint);
   await logActivity("login_password_changed");
   return {};
 }
 
-export async function signOutOthers(): Promise<FormState> {
+/** A lost phone should not go on showing reminders. `keep` is this device's own address, if it has one. */
+async function forgetOtherDevices(keep?: string) {
+  const supabase = await createClient();
+  const devices = supabase.from("push_subscriptions").delete();
+  await (typeof keep === "string" ? devices.neq("endpoint", keep) : devices.not("id", "is", null));
+}
+
+export async function signOutOthers(input: { endpoint?: string }): Promise<FormState> {
   await requireAdmin();
   const supabase = await createClient();
   const { error } = await supabase.auth.signOut({ scope: "others" });
   if (error) return { error: "হয়নি। আবার চেষ্টা করুন।" };
+  await forgetOtherDevices(input.endpoint);
   await logActivity("others_signed_out");
   revalidatePath("/settings");
   return {};

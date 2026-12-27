@@ -12,8 +12,11 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { useSubmit } from "@/components/use-submit";
 import { changeLoginPassword, removeAuthenticator, signOutOthers } from "@/features/auth/actions";
+import { currentSubscription } from "@/features/notifications/browser";
 import type { Factor } from "@/lib/auth/session";
 import { isAcceptablePassword } from "@/lib/password-rules";
+
+const thisDevice = async () => (await currentSubscription().catch(() => null))?.endpoint;
 
 const FACTOR_NAMES: Record<string, string> = { Main: "প্রধান authenticator", Backup: "Backup authenticator" };
 
@@ -22,7 +25,7 @@ export function LoginPassword() {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [repeat, setRepeat] = useState("");
-  const { submit, error, setError, pending } = useSubmit(changeLoginPassword, () => {
+  const { submit, error, setError, pending } = useSubmit(async (input: { current: string; next: string }) => changeLoginPassword({ ...input, endpoint: await thisDevice() }), () => {
     toast("Password বদলেছে, অন্য device থেকে logout হয়েছে");
     close();
   });
@@ -82,7 +85,7 @@ export function LoginPassword() {
 }
 
 export function OtherDevices() {
-  const { submit, error, pending } = useSubmit(signOutOthers, () => toast("অন্য সব device থেকে logout হয়েছে"));
+  const { submit, error, pending } = useSubmit(async () => signOutOthers({ endpoint: await thisDevice() }), () => toast("অন্য সব device থেকে logout হয়েছে"));
   return (
     <div>
       <Button variant="outline" size="sm" disabled={pending} onClick={() => submit(undefined)}>

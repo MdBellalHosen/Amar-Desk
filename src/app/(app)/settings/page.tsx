@@ -5,9 +5,11 @@ import type { ReactNode } from "react";
 import { PageTitle } from "@/components/page-title";
 import { ActivityList } from "@/features/activity/activity-list";
 import { getActivity } from "@/features/activity/queries";
+import { NotificationSwitch } from "@/features/notifications/notification-switch";
 import { AuthenticatorList, LoginPassword, OtherDevices } from "@/features/settings/security-forms";
 import { ThemePicker } from "@/features/shell/theme-picker";
 import { listAuthenticators, requireAdmin } from "@/lib/auth/session";
+import { pushEnv } from "@/lib/push/send";
 import { asTheme, THEME_COOKIE } from "@/lib/theme";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -21,6 +23,15 @@ export default async function SettingsPage() {
       <PageTitle title="Settings" back="/more" />
       <Section id="theme" title="Theme" inset>
         <ThemePicker current={asTheme(store.get(THEME_COOKIE)?.value)} />
+      </Section>
+      <Section id="notifications" title="Notification" inset>
+        <NotificationSwitch publicKey={pushEnv()?.publicKey ?? null} />
+      </Section>
+      <Section id="ai" title="AI Chat" inset>
+        <p className="text-muted-foreground">AI আপনার কোন data দেখতে পারবে, শুধু আপনি ঠিক করেন।</p>
+        <Link href="/chat/access" className="inline-flex min-h-11 items-center font-medium text-primary">
+          বেছে নিন
+        </Link>
       </Section>
       <Section id="authenticators" title="2FA authenticator">
         <AuthenticatorList factors={factors} />

@@ -8,6 +8,7 @@ import {
   ListChecks,
   Lock,
   type LucideIcon,
+  ReceiptText,
   StickyNote,
   Wallet,
 } from "lucide-react";
@@ -32,6 +33,7 @@ type Group = { name: string; results: Result[] };
 const KINDS: Record<SearchHit["kind"], { name: string; icon: LucideIcon }> = {
   transaction: { name: "টাকা", icon: Wallet },
   task: { name: "Tasks", icon: ListChecks },
+  bill: { name: "Bills", icon: ReceiptText },
   note: { name: "Notes", icon: StickyNote },
   document: { name: "Documents", icon: FileText },
   place: { name: "Attendance", icon: CalendarCheck },
@@ -71,6 +73,8 @@ function toResult(hit: SearchHit, today: string): Result {
       return { ...base, title: hit.title || "নাম ছাড়া note", detail: plainPreview(hit.detail ?? ""), href: `/notes/${hit.id}` };
     case "document":
       return { ...base, title: hit.title, detail: hit.detail ?? "", href: `/documents/${hit.id}` };
+    case "bill":
+      return { ...base, title: hit.title, detail: `${formatTaka(Number(hit.detail))}, পরেরটা ${date}`, href: "/bills" };
     case "place":
       return { ...base, title: hit.title, detail: "", href: `/attendance/${hit.id}` };
   }

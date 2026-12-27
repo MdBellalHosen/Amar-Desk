@@ -3,11 +3,13 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { MarkSlot } from "@/features/attendance/mark-slot";
 import { getPlaces, getTodaySlots } from "@/features/attendance/queries";
+import { BillList } from "@/features/bills/bill-list";
+import { getBills } from "@/features/bills/queries";
 import { backupIsDue } from "@/features/backup/queries";
 import { DashboardCards } from "@/features/dashboard/cards";
 import { cardOrder } from "@/features/dashboard/order";
 import { Amount } from "@/features/money/amount";
-import { getAccounts, getMonthTotals } from "@/features/money/queries";
+import { getAccounts, getMoneyChoices, getMonthTotals } from "@/features/money/queries";
 import { TotalBalance } from "@/features/money/total-balance";
 import { getSettings } from "@/features/settings/queries";
 import { getOpenTasks } from "@/features/tasks/queries";
@@ -22,7 +24,7 @@ const TASKS_SHOWN = 6;
 export default async function HomePage() {
   await requireAdmin();
   const today = todayInDhaka();
-  const [settings, accounts, totals, slots, places, tasks, authenticators, backupDue] = await Promise.all([
+  const [settings, accounts, totals, slots, places, tasks, authenticators, backupDue, bills, choices] = await Promise.all([
     getSettings(),
     getAccounts(),
     getMonthTotals(monthOf(today)),
@@ -31,12 +33,15 @@ export default async function HomePage() {
     getOpenTasks(),
     listAuthenticators(),
     backupIsDue(),
+    getBills(),
+    getMoneyChoices(),
   ]);
 
   const total = accounts.reduce((sum, account) => sum + account.balance_minor, 0);
   const dueNow = tasks.filter((task) => task.due_on !== null && task.due_on <= today);
   const weekEnd = addDays(today, 7);
   const upcoming = tasks.filter((task) => task.due_on !== null && task.due_on > today && task.due_on <= weekEnd);
+  const billsDue = bills.filter((bill) => bill.next_due_on <= weekEnd); // late ones too, until they are paid
 
   const cards = {
     money: (
@@ -104,9 +109,10 @@ export default async function HomePage() {
     upcoming: (
       <section aria-labelledby="upcoming">
         <CardHeading id="upcoming" title="আগামী ৭ দিন" href="/tasks?view=upcoming" className="px-4 md:px-0" />
+        {billsDue.length > 0 && <BillList bills={billsDue} choices={choices} today={today} />}
         {upcoming.length > 0 ? (
           <TaskList tasks={upcoming.slice(0, TASKS_SHOWN)} today={today} />
-        ) : (
+        ) : billsDue.length > 0 ? null : (
           <p className="px-4 text-muted-foreground md:px-0">সামনের ৭ দিনে কিছু নেই।</p>
         )}
       </section>

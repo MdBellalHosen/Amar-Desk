@@ -18,6 +18,7 @@ export const ACTIVITIES = {
   backup_restored: "Backup থেকে ফেরানো",
   csv_exported: "CSV নামানো",
   csv_imported: "CSV থেকে entry আনা",
+  ai_access_changed: "AI কী দেখতে পারে তা বদল",
 } as const;
 export type Activity = keyof typeof ACTIVITIES;
 

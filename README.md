@@ -2,7 +2,7 @@
 
 একজনের জন্য বানানো personal admin software। Password, document, attendance, balance, task আর AI chat এক জায়গায়। iPhone-এর Home Screen থেকে app-এর মতো চলে, আর Vercel ও Supabase-এর free plan-এ host করা যায়।
 
-> **অবস্থা:** Phase 0 ও Phase 1-এর সব module তৈরি। AI Chat, Budget, Bills আর reminder Phase 2-তে আসবে। পুরো requirement আছে [PRD.md](./PRD.md)-তে।
+> **অবস্থা:** Phase 0 ও Phase 1 শেষ। Phase 2-এর AI Chat, Bills, reminder ও notification তৈরি। Budget, Loans, Calendar, Projects, Expiry ও Face ID unlock বাকি। পুরো requirement আছে [PRD.md](./PRD.md)-তে।
 
 ## কী কী থাকবে
 
@@ -43,8 +43,6 @@ cd Amar-Desk
 npm install
 ```
 
-AI SDK আর web-push-এর মতো package যে phase-এ দরকার, তখন যোগ হবে।
-
 ### 2. Supabase
 
 1. নতুন project খুলুন। বাংলাদেশের কাছের region (যেমন Singapore বা Mumbai) বেছে নিন।
@@ -72,32 +70,20 @@ select id from auth.users where email = 'your-email@example.com';
 
 ### 3. Environment variables
 
-`.env.example` copy করে `.env.local` বানান। **Phase 1 পর্যন্ত শুধু প্রথম দুটো লাগে**, বাকিগুলো পরের phase-এর জন্য:
+`.env.example` copy করে `.env.local` বানান। **প্রথম দুটো ছাড়া app চলে না।** বাকিগুলো না থাকলে শুধু সেই অংশ বন্ধ থাকে:
 
 ```bash
 cp .env.example .env.local
 ```
 
-পুরো তালিকা:
+| Variable | কিসের জন্য |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Database, login ও file |
+| `GROQ_API_KEY` | AI Chat। `AI_MODEL`, `AI_DAILY_REQUEST_LIMIT` ও `AI_BASE_URL` না দিলেও চলে |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Notification। `VAPID_SUBJECT`-এ আসল email দিন, না হলে Apple নেয় না |
+| `CRON_SECRET`, `SUPABASE_SECRET_KEY` | সময়মতো reminder পাঠানো |
 
-```bash
-# Browser-এ যেতে পারে
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
-NEXT_PUBLIC_VAPID_PUBLIC_KEY=
-
-# শুধু server, কখনো NEXT_PUBLIC_ দেবেন না
-SUPABASE_SECRET_KEY=
-GROQ_API_KEY=
-AI_MODEL=openai/gpt-oss-120b
-AI_DAILY_REQUEST_LIMIT=100
-VAPID_PRIVATE_KEY=
-VAPID_SUBJECT=mailto:your-email@example.com
-CRON_SECRET=
-
-APP_URL=http://localhost:3000
-APP_TIMEZONE=Asia/Dhaka
-```
+`NEXT_PUBLIC_` দিয়ে শুরু নয় এমন কোনো মান browser-এ যায় না। নাম বদলে `NEXT_PUBLIC_` বসাবেন না।
 
 Key বানানো:
 
@@ -106,7 +92,7 @@ npx web-push generate-vapid-keys   # VAPID key জোড়া
 openssl rand -hex 32               # CRON_SECRET
 ```
 
-Groq console-এর Data Controls-এ **Zero Data Retention** চালু করুন।
+Groq key নিন [console.groq.com](https://console.groq.com) থেকে, আর সেখানকার Data Controls-এ **Zero Data Retention** চালু করুন। Card দেবেন না, free plan-ই যথেষ্ট।
 
 `.env.local` কখনো Git-এ দেবেন না। কোনো key ফাঁস হলে সঙ্গে সঙ্গে নতুন key বানিয়ে পুরনোটা বাতিল করুন।
 
@@ -124,24 +110,17 @@ npm run dev
 ### 5. Vercel-এ deploy
 
 1. Private GitHub repo-তে push করুন, Vercel-এ import করুন।
-2. `.env.local`-এর সব variable Vercel-এর Environment Variables-এ দিন। `APP_URL`-এ আসল Vercel URL বসান। পরে `NEXT_PUBLIC_` variable বদলালে আবার deploy করতে হয়।
+2. `.env.local`-এর সব variable Vercel-এর Environment Variables-এ দিন। পরে কোনোটা বদলালে আবার deploy করতে হয়।
 3. Supabase-এর Authentication → URL Configuration-এ একই URL যোগ করুন।
-4. `/api/cron/daily` route তৈরি হওয়ার পর `vercel.json` দিন (এখনো লাগবে না):
-
-```json
-{
-  "crons": [{ "path": "/api/cron/daily", "schedule": "0 1 * * *" }]
-}
-```
-
-এটা বাংলাদেশ সময় সকাল ৭:০০ থেকে ৭:৫৯-এর মধ্যে দিনে একবার চলে। Hobby plan-এ এর চেয়ে ঘন cron দিলে deploy fail করবে। ঠিক সময়ের reminder Supabase Cron থেকে `/api/cron/reminders`-এ আসবে। দুটি route-ই `CRON_SECRET` যাচাই করবে।
+4. **সকালের message:** `vercel.json`-এ লেখা আছে, নিজে থেকেই চালু হয়। বাংলাদেশ সময় সকাল ৭:০০ থেকে ৭:৫৯-এর মধ্যে দিনে একবার আসে। Hobby plan-এ এর চেয়ে ঘন cron দিলে deploy fail করবে।
+5. **ঠিক সময়ের reminder:** `supabase/cron.sql` খুলে দুই জায়গায় নিজের Vercel URL আর `CRON_SECRET` বসিয়ে Supabase-এর SQL Editor-এ একবার চালান। এরপর database প্রতি মিনিটে নিজে দেখে, আর পাঠানোর কিছু থাকলে তবেই app-কে ডাকে। বদলানো file-টা Git-এ দেবেন না।
 
 ### 6. iPhone-এ install
 
 1. **Safari**-তে Vercel URL খুলুন।
 2. Share → **Add to Home Screen** → Add।
 3. Home Screen-এর icon থেকে app খুলে login করুন।
-4. Phase 2-এর পর: Settings → "Notification চালু করুন" চাপুন। Notification শুধু Home Screen থেকে খোলা app-এ কাজ করে।
+4. Settings → "Notification চালু করুন", তারপর "একটা পাঠিয়ে দেখুন" চাপুন। Notification শুধু Home Screen থেকে খোলা app-এ কাজ করে।
 
 ## Folder structure
 
@@ -150,8 +129,8 @@ src/
   app/
     (auth)/            login, 2FA, setup wizard
     (app)/             dashboard, vault, documents, money, ...
-    api/chat/          AI chat (Phase 2)
-    api/cron/          daily, reminders (পরে)
+    api/chat/          AI chat
+    api/cron/          সকালের message ও reminder
     manifest.ts        PWA manifest
   proxy.ts             session refresh ও login check
   components/          UI, chart, animation
@@ -160,12 +139,22 @@ src/
     crypto/            vault encryption
     auth/              কে কোন page দেখতে পারে
     supabase/          server client
-    ai/                model, tool, permission (Phase 2)
+    ai/                AI service-এর সঙ্গে কথা, গোপন লেখা ধরা
+    push/              notification পাঠানো
 public/                icon, sw.js, offline page, pdfjs/ (build-এ নিজে তৈরি হয়)
 scripts/               Supabase যাচাই
 supabase/migrations/   table ও database rule
+supabase/cron.sql      reminder-এর cron, একবার হাতে চালাতে হয়
 tests/                 unit, security, end-to-end
 ```
+
+## AI Chat কীভাবে চলে
+
+- শুরুতে AI কিছুই দেখতে পারে না। Chat-এর উপরের ডান দিকের button থেকে Balance, Attendance, Tasks, Bills, Notes আর Documents আলাদা করে চালু করতে হয়।
+- যেটা চালু, প্রশ্নের দরকারে শুধু সেখানকার তথ্য Groq-এর কাছে যায়। Vault, Locked document আর Journal-এর কোনো পথই নেই।
+- AI কিছু লিখতে, বদলাতে বা মুছতে পারে না। সে শুধু একটা card বানায়, আপনি চাপলে তবেই save হয়।
+- টাকার যোগফল database করে, AI নয়। তবু AI ভুল বলতে পারে, বড় সিদ্ধান্তের আগে Money page মিলিয়ে নিন।
+- Password বা card number-এর মতো কিছু লিখলে পাঠানোর আগে থামিয়ে জিজ্ঞেস করে। এটা অনুমান, সব ধরতে পারবে না।
 
 ## Security নিয়ম
 
@@ -189,7 +178,7 @@ npm run build
 npm run check:supabase             # আসল Supabase project যাচাই
 ```
 
-`npm test` আর `npm run test:e2e` চালাতে Supabase account বা Docker লাগে না। Database rule পরীক্ষা হয় আসল Postgres-এ, আমাদের migration দিয়ে। তবে e2e-তে Supabase-এর login server-টা নকল (`tests/support/fake-supabase.mts`), তাই আসল project-এও একবার পুরো setup চালিয়ে দেখুন।
+`npm test` আর `npm run test:e2e` চালাতে Supabase account বা Docker লাগে না। Database rule পরীক্ষা হয় আসল Postgres-এ, আমাদের migration দিয়ে। তবে e2e-তে Supabase-এর login, AI আর Apple-এর push server নকল (`tests/support/`), তাই আসলগুলো দিয়েও একবার চালিয়ে দেখুন।
 
 নতুন table বানালে `tests/security/database-rules.test.ts`-এর `seed`-এ যোগ করুন, না হলে test fail করবে।
 
@@ -211,7 +200,7 @@ Supabase Free-তে automatic backup-এর ওপর ভরসা করা �
 
 - **Backup নেওয়া:** More → Backup → "Backup বানান"। File browser-এ encrypt হয়, তারপর app নিজেই পুরোটা খুলে মিলিয়ে দেখে। ফোনের বাইরে কোথাও রাখুন।
 - **খুলতে যা লাগে:** যেদিন backup নিয়েছেন সেদিনের master password বা recovery key। দুটোই না থাকলে backup কাজে আসবে না।
-- **যা থাকে:** সব entry, note, task, হাজিরা, vault আর document-এর file। Trash-এর file ও Activity Log থাকে না।
+- **যা থাকে:** সব entry, bill, note, task, হাজিরা, vault আর document-এর file। Trash-এর file, Activity Log ও AI chat থাকে না।
 - **ফেরানো:** নতুন Supabase project খুলে Setup-এর ২ ও ৩ নম্বর ধাপ করুন, login করে wizard পার হন, তারপর Backup page-এ file দিন। শুধু একদম খালি account-এই ফেরানো যায়, তাই এখনকার data ভুলে মুছে যাবে না।
 - ফেরানোর মাঝপথে internet গেলে একই file আবার দিন, বাকি document থেকে শুরু হবে।
 - "আয় ও ব্যয়ের CSV" encrypted নয়।
@@ -225,7 +214,8 @@ Supabase Free-তে automatic backup-এর ওপর ভরসা করা �
 | সব data খালি দেখায় | 2FA code দিয়ে login হয়েছে কি না দেখুন, তারপর `private.app_owner`-এ আপনার row আছে কি না |
 | App হঠাৎ database পায় না | Supabase dashboard-এ project paused কি না দেখে Restore চাপুন |
 | AI বলছে limit শেষ | দৈনিক সীমা শেষ। পরে চেষ্টা করুন বা `AI_MODEL` বদলান |
-| Notification আসে না | App Home Screen থেকে খুলুন, iPhone Settings → Notifications দেখুন |
+| Notification আসে না | App Home Screen থেকে খুলুন, iPhone Settings → Notifications দেখুন, তারপর app-এর Settings থেকে "একটা পাঠিয়ে দেখুন" চাপুন |
+| পরীক্ষারটা আসে, reminder আসে না | `supabase/cron.sql` চালানো হয়েছে কি না দেখুন। SQL Editor-এ `select * from net._http_response order by created desc limit 5;` চালিয়ে উত্তর 200 কি না দেখুন। 401 মানে `CRON_SECRET` মেলেনি |
 | বড় file upload হয় না | File সরাসরি Supabase Storage-এ যাচ্ছে কি না দেখুন, Vercel route দিয়ে নয় |
 | 2FA ফোন হারিয়েছে | দ্বিতীয় TOTP factor দিয়ে login করে Settings থেকে পুরনোটা বাদ দিন। দ্বিতীয়টা না থাকলে Supabase dashboard থেকে factor মুছুন |
 

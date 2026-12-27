@@ -78,3 +78,13 @@ export async function unlock(page: Page, password = MASTER_PASSWORD) {
   await page.getByLabel("Master password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Vault খুলুন" }).click();
 }
+
+export const SERVICES = "http://127.0.0.1:54398";
+
+/** What the stand-in AI will say, one item for each request the app makes. */
+export const script = (replies: object[]) => fetch(`${SERVICES}/test/script`, { method: "POST", body: JSON.stringify(replies) });
+
+type Asked = { body: { messages: { role: string; content: string }[]; tools?: { function: { name: string } }[] } };
+export const asked = async () => (await fetch(`${SERVICES}/test/asked`)).json() as Promise<Asked[]>;
+export const pushed = async () =>
+  (await fetch(`${SERVICES}/test/pushed`)).json() as Promise<{ path: string; body: string }[]>;

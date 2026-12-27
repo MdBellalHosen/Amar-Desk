@@ -54,6 +54,13 @@ try {
     "notes",
     "activity_log",
     "recurring_entries",
+    "bills",
+    "reminders",
+    "push_subscriptions",
+    "chat_threads",
+    "chat_messages",
+    "chat_proposals",
+    "ai_usage",
   ];
   for (const table of tables) {
     const { status, body } = await call(`/rest/v1/${table}?select=*&limit=1`);
