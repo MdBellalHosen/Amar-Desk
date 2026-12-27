@@ -4,6 +4,7 @@
 import { createPrivateKey, generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
 import { createServer, type IncomingMessage } from "node:http";
 import type { PGlite } from "@electric-sql/pglite";
+import { renderSVG } from "uqr";
 import { createTestDb, OWNER, runAs, STRANGER } from "./db.mts";
 import { totp } from "./totp.mts";
 
@@ -150,11 +151,7 @@ async function auth(path: string, url: URL, request: IncomingMessage, body: Reco
     };
     user.factors.push(factor);
     const uri = `otpauth://totp/${encodeURIComponent(body.issuer)}:${user.email}?secret=${factor.secret}&issuer=${encodeURIComponent(body.issuer)}`;
-    // Not a readable QR code, only something of the right shape.
-    const cells = Array.from(randomBytes(625), (byte, i) =>
-      byte & 1 ? `<rect x="${i % 25}" y="${Math.floor(i / 25)}" width="1" height="1"/>` : "",
-    ).join("");
-    const qr_code = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25 25">${cells}</svg>`;
+    const qr_code = renderSVG(uri, { border: 2 });
     return [200, { id: factor.id, type: "totp", friendly_name: factor.friendly_name, totp: { qr_code, secret: factor.secret, uri } }];
   }
 
