@@ -3,6 +3,7 @@ import { Toaster } from "@/components/toast";
 import { getPlaces, getTodaySlots } from "@/features/attendance/queries";
 import { getMoneyChoices, recurringIsDue } from "@/features/money/queries";
 import { RecurringPoster } from "@/features/money/recurring-poster";
+import { KeepAddress } from "@/features/notifications/keep-address";
 import { Navigation } from "@/features/shell/navigation";
 import { QuickAdd } from "@/features/shell/quick-add";
 import { VaultProvider } from "@/features/vault/vault-provider";
@@ -29,6 +30,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         </main>
         <Toaster />
         {recurringDue && <RecurringPoster />}
+        <KeepAddress />
       </div>
     </VaultProvider>
   );

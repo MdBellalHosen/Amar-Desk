@@ -6,6 +6,7 @@ import {
   FolderLock,
   KeyRound,
   ListChecks,
+  ReceiptText,
   Search,
   Settings,
   StickyNote,
@@ -13,8 +14,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageTitle } from "@/components/page-title";
-import { Button } from "@/components/ui/button";
-import { signOut } from "@/features/auth/actions";
+import { LogoutButton } from "@/features/shell/logout-button";
 import { requireAdmin } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "More" };
@@ -24,6 +24,7 @@ const MODULES = [
   { href: "/vault", label: "Password Vault", icon: KeyRound },
   { href: "/documents", label: "Documents", icon: FolderLock },
   { href: "/tasks", label: "Tasks", icon: ListChecks },
+  { href: "/bills", label: "Bills", icon: ReceiptText },
   { href: "/attendance", label: "Attendance", icon: CalendarCheck },
   { href: "/notes", label: "Notes", icon: StickyNote },
   { href: "/analytics", label: "Analytics", icon: ChartColumn },
@@ -49,11 +50,9 @@ export default async function MorePage() {
           ))}
         </ul>
       </nav>
-      <form action={signOut} className="px-4 md:px-0">
-        <Button type="submit" variant="outline">
-          Logout করুন
-        </Button>
-      </form>
+      <div className="px-4 md:px-0">
+        <LogoutButton />
+      </div>
     </>
   );
 }

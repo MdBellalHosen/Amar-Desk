@@ -18,7 +18,7 @@ const AFTER: Tab[] = [
     href: "/more",
     label: "More",
     icon: Menu,
-    also: ["/tasks", "/attendance", "/vault", "/documents", "/notes", "/backup", "/settings", "/search"],
+    also: ["/tasks", "/bills", "/attendance", "/vault", "/documents", "/notes", "/backup", "/settings", "/search"],
   },
 ];
 
