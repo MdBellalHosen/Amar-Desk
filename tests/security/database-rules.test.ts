@@ -29,6 +29,10 @@ const seed: Record<string, string> = {
   attendance_records: `insert into public.attendance_records (user_id, place_id, date, status)
     values ('${OWNER.id}', '${id(2)}', '2026-12-28', 'present')`,
   tasks: `insert into public.tasks (user_id, title) values ('${OWNER.id}', 'secret task')`,
+  vault_items: `insert into public.vault_items (id, user_id, ciphertext, iv)
+    values ('${id(3)}', '${OWNER.id}', '${"A".repeat(24)}', '${"C".repeat(16)}')`,
+  documents: `insert into public.documents (id, user_id, storage_path, mode, category, size, title, mime_type)
+    values ('${id(4)}', '${OWNER.id}', '${OWNER.id}/${id(4)}', 'normal', 'other', 10, 'x', 'application/pdf')`,
   settings: `insert into public.settings (user_id) values ('${OWNER.id}')`,
   vault_keys: `insert into public.vault_keys (user_id, type, salt, kdf_params, wrapped_key, iv)
     values ('${OWNER.id}', 'passkey', '${"A".repeat(24)}', '{}', '${"B".repeat(64)}', '${"C".repeat(16)}')`,
@@ -147,6 +151,36 @@ describe("PRD section 10: 2FA ছাড়া কোনো table বা file প
     await expect(
       db.query("insert into private.app_owner (user_id) values ($1)", [STRANGER.id]),
     ).rejects.toThrow(/duplicate key/);
+  });
+});
+
+describe("Locked document (PRD section 7)", () => {
+  const locked = { file_iv: "C".repeat(16), meta_ciphertext: "A".repeat(24), meta_iv: "C".repeat(16) };
+  const add = (db: PGlite, columns: Record<string, unknown>) => {
+    const row = { id: id(5), storage_path: `${OWNER.id}/${id(5)}`, category: "nid", size: 10, ...columns };
+    const names = Object.keys(row);
+    return runAs(db, ownerWith2fa, (tx) =>
+      tx.query(
+        `insert into public.documents (${names}) values (${names.map((_, i) => `$${i + 1}`)})`,
+        Object.values(row),
+      ),
+    );
+  };
+
+  it("আসল নাম, ধরন বা tag plain text-এ রাখা যায় না", async () => {
+    const db = await createTestDb();
+    for (const leak of [{ title: "আমার NID" }, { mime_type: "application/pdf" }, { tags: ["nid"] }]) {
+      await expect(add(db, { mode: "locked", ...locked, ...leak })).rejects.toThrow(/check constraint/);
+    }
+    await expect(add(db, { mode: "locked", ...locked, file_iv: null })).rejects.toThrow(/check constraint/);
+    await add(db, { mode: "locked", ...locked });
+  });
+
+  it("২০ MB-র বেশি, বা অন্যের folder-এর path নেয় না", async () => {
+    const db = await createTestDb();
+    const normal = { mode: "normal", title: "x", mime_type: "application/pdf" };
+    await expect(add(db, { ...normal, size: 20 * 1024 * 1024 + 1 })).rejects.toThrow(/check constraint/);
+    await expect(add(db, { ...normal, storage_path: `${STRANGER.id}/${id(5)}` })).rejects.toThrow(/check constraint/);
   });
 });
 

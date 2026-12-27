@@ -49,6 +49,8 @@ try {
     "transactions",
     "attendance_places",
     "attendance_records",
+    "vault_items",
+    "documents",
   ];
   for (const table of tables) {
     const { status, body } = await call(`/rest/v1/${table}?select=*&limit=1`);
