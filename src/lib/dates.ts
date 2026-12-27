@@ -1,3 +1,5 @@
+import { toBanglaDigits } from "./digits";
+
 // Dates are plain "YYYY-MM-DD" text in Dhaka time, so a phone in another time zone
 // or a server in UTC never moves an entry to the wrong day.
 
@@ -46,6 +48,10 @@ export const longDate = format({ day: "numeric", month: "long" });
 export const weekdayName = format({ weekday: "long" });
 const monthAndYear = format({ month: "long", year: "numeric" });
 const fullDate = format({ day: "numeric", month: "long", year: "numeric" });
+const MONTHS = ["জানু", "ফেব্রু", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগ", "সেপ্ট", "অক্টো", "নভে", "ডিসে"];
+/** For a chart axis, where the full name does not fit. Takes a date or a month. */
+export const shortMonth = (date: string) => MONTHS[Number(date.slice(5, 7)) - 1];
+export const shortDate = (date: string) => `${toBanglaDigits(Number(date.slice(8)))} ${shortMonth(date)}`;
 export const monthName = (month: string) => monthAndYear(monthStart(month));
 
 /** আজ, গতকাল, আগামীকাল, or the date. The year shows only when it is not this year. */
