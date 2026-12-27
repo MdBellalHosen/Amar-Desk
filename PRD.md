@@ -286,20 +286,20 @@ Vault Key --AES-256-GCM--> প্রতিটি vault item, Journal, Locked fil
 
 | Table | মূল field |
 |---|---|
-| `settings` | theme, timezone (`Asia/Dhaka`), currency, onboarding_done, ai_scopes |
+| `settings` | theme, timezone (`Asia/Dhaka`), currency, onboarding_done, ai_scopes, hide_balance, dashboard_order |
 | `vault_keys` | type (master/recovery/passkey), salt, kdf_params, wrapped_key, iv |
 | `vault_items` | ciphertext, iv, version |
 | `documents` | storage_path, mode (normal/locked), title, category, size, expires_on, deleted_at |
-| `attendance_places` | name, schedule, target_percent, count_late |
+| `attendance_places` | name, weekdays, sessions_per_day, target_percent, count_late, archived_at |
 | `attendance_records` | place_id, date, session_no, status, note |
-| `accounts` | name, type, opening_minor, currency, last4 |
-| `transactions` | account_id, type, amount_minor, category_id, transfer_id, occurred_at, note |
+| `accounts` | name, type, opening_minor, currency, last4, archived_at |
+| `transactions` | account_id, type, amount_minor, category_id, transfer_id, occurred_on, note |
 | `categories` | name, kind, color, icon |
 | `budgets` | category_id, month, limit_minor |
 | `loans`, `loan_payments` | person, direction, amount_minor, due_on |
 | `bills` | name, amount_minor, cycle, next_due_on |
 | `goals` | title, target, current, due_on |
-| `tasks` | title, priority, due_at, repeat_rule, project_id, done_at |
+| `tasks` | title, priority, due_on, due_time, repeat_rule, subtasks, note, project_id (Phase 2), done_at |
 | `reminders` | source_type, source_id, remind_at, sent_at |
 | `notes`, `projects`, `contacts`, `bookmarks` | module অনুযায়ী |
 | `habits`, `habit_logs` | name, frequency / date |

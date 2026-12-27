@@ -1,0 +1,60 @@
+import { expect, type Page } from "@playwright/test";
+import { totp } from "../support/totp.mts";
+
+export const SUPABASE = "http://127.0.0.1:54399";
+const EMAIL = "owner@example.com";
+export const TEMPORARY = "temporary-password-9f2k";
+export const LOGIN_PASSWORD = "river stone lantern 48 Kite";
+export const MASTER_PASSWORD = "নীল নৌকা ভাসে রাতের নদীতে 7";
+
+/** Fails the test if the page breaks its own Content Security Policy or throws. */
+export function watchForErrors(page: Page) {
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(error.message));
+  page.on("console", (message) => {
+    if (/Content Security Policy|hydrat/i.test(message.text())) problems.push(message.text());
+  });
+  return problems;
+}
+
+export async function login(page: Page, password: string, email = EMAIL) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Login করুন" }).click();
+}
+
+/** Reads the secret from the authenticator link, the way an authenticator app would. */
+export async function addAuthenticator(page: Page) {
+  await page.getByRole("button", { name: "QR code দেখান" }).click();
+  await expect(page.getByRole("img", { name: /QR code/ })).toBeVisible();
+  const uri = await page.getByRole("link", { name: "Authenticator app খুলুন" }).getAttribute("href");
+  const secret = new URL(uri!).searchParams.get("secret")!;
+  await page.getByLabel("৬ সংখ্যার code").fill(totp(secret));
+  await page.getByRole("button", { name: "Code মেলান" }).click();
+  return secret;
+}
+
+export async function setUp(page: Page) {
+  await login(page, TEMPORARY);
+  await expect(page.getByRole("heading", { name: "2FA চালু করুন" })).toBeVisible();
+  const secret = await addAuthenticator(page);
+
+  await page.getByLabel("নতুন password", { exact: true }).fill(LOGIN_PASSWORD);
+  await page.getByLabel("আবার লিখুন", { exact: true }).fill(LOGIN_PASSWORD);
+  await page.getByRole("button", { name: "Password বসান" }).click();
+
+  await page.getByLabel("Master password", { exact: true }).fill(MASTER_PASSWORD);
+  await page.getByLabel("আবার লিখুন", { exact: true }).fill(MASTER_PASSWORD);
+  await page.getByRole("button", { name: "Vault-এর key তৈরি করুন" }).click();
+
+  await expect(page.getByTestId("recovery-key").locator("li")).toHaveCount(14);
+  const groups = await page.getByTestId("recovery-key").locator("li span:last-child").allTextContents();
+  await page.getByRole("button", { name: "লিখে রেখেছি" }).click();
+  for (const input of await page.locator("input[data-group]").all()) {
+    await input.fill(groups[Number(await input.getAttribute("data-group"))].toLowerCase());
+  }
+  await page.getByRole("button", { name: "Setup শেষ করুন" }).click();
+  await expect(page).toHaveURL("/setup/backup");
+  return { secret, recoveryKey: groups.join("-") };
+}

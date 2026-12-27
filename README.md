@@ -2,7 +2,7 @@
 
 একজনের জন্য বানানো personal admin software। Password, document, attendance, balance, task আর AI chat এক জায়গায়। iPhone-এর Home Screen থেকে app-এর মতো চলে, আর Vercel ও Supabase-এর free plan-এ host করা যায়।
 
-> **অবস্থা:** Phase 0 তৈরি: login, 2FA, setup wizard, database rule, layout ও PWA। বাকি module এখনো নেই। পুরো requirement আছে [PRD.md](./PRD.md)-তে।
+> **অবস্থা:** Phase 0 শেষ। Phase 1-এর Dashboard, Balance, Attendance, Tasks ও Quick Add তৈরি। Vault, Documents, Analytics, Notes, Search, Backup ও Activity Log বাকি। পুরো requirement আছে [PRD.md](./PRD.md)-তে।
 
 ## কী কী থাকবে
 
@@ -58,6 +58,8 @@ npx supabase login
 npx supabase link --project-ref YOUR_PROJECT_REF
 npx supabase db push
 ```
+
+   নতুন version নামানোর পর প্রতিবার `npx supabase db push` আবার চালান, তাতে শুধু নতুন table যোগ হয়।
 
 6. SQL Editor-এ একবার চালিয়ে নিজেকে একমাত্র Admin করুন:
 

@@ -175,37 +175,98 @@ async function auth(path: string, url: URL, request: IncomingMessage, body: Reco
   return authError(404, "not_found");
 }
 
-/** Just enough of PostgREST for the calls the app makes. */
-async function rest(path: string, url: URL, request: IncomingMessage, body: Record<string, unknown>): Promise<Reply> {
+/** The part of PostgREST that the app uses: filters, order, limit, insert, upsert, update, delete, rpc. */
+async function rest(path: string, url: URL, request: IncomingMessage, body: unknown): Promise<Reply> {
   const who = caller(request);
   const role = who ? ({ role: "authenticated", ...who.claims } as const) : ({ role: "anon" } as const);
   const name = (text: string) => {
-    if (!/^[a-z_]+$/.test(text)) throw new Error("bad name");
+    if (!/^[a-z0-9_]+$/.test(text)) throw new Error(`bad name: ${text}`);
     return `"${text}"`;
   };
-  const single = request.headers.accept?.includes("vnd.pgrst.object");
-  const value = (input: unknown) => (typeof input === "object" && input ? JSON.stringify(input) : input);
+  const params: unknown[] = [];
+  const bind = (value: unknown) => {
+    const isJson = typeof value === "object" && value !== null && !Array.isArray(value);
+    params.push(isJson ? JSON.stringify(value) : value);
+    return `$${params.length}`;
+  };
+
+  // PostgREST lets the database write the JSON, so dates and big numbers look exactly as they will live.
+  const asJson = (sql: string) => `select coalesce(json_agg(result), '[]') as rows from (${sql}) result`;
+  type Json = { rows: Record<string, unknown>[] };
 
   const rows = await runAs(db, role, async (tx) => {
     if (path.startsWith("/rpc/")) {
-      const args = Object.keys(body).map((key, i) => `${name(key)} => $${i + 1}`);
-      return (await tx.query(`select * from public.${name(path.slice(5))}(${args})`, Object.values(body).map(value))).rows;
+      const args = Object.entries(body as object).map(([key, value]) => `${name(key)} => ${bind(value)}`);
+      const sql = `select * from public.${name(path.slice(5))}(${args})`;
+      return (await tx.query<Json>(asJson(sql), params)).rows[0].rows;
     }
-    const table = name(path.slice(1));
+
+    const table = `public.${name(path.slice(1))}`;
+    const jsonColumns = new Set(
+      (
+        await tx.query<{ column_name: string }>(
+          "select attname as column_name from pg_attribute where attrelid = $1::regclass and atttypid = 'jsonb'::regtype",
+          [table],
+        )
+      ).rows.map((row) => row.column_name),
+    );
+    const bindColumn = (column: string, value: unknown) =>
+      bind(jsonColumns.has(column) && value !== null ? JSON.stringify(value) : value);
+
+    const reserved = ["select", "order", "limit", "offset", "on_conflict", "columns"];
+    const conditions = [...url.searchParams]
+      .filter(([key]) => !reserved.includes(key))
+      .map(([key, filter]) => {
+        const [, not, operator, value] = /^(not\.)?(eq|gte|gt|lte|lt|is|in)\.(.*)$/.exec(filter)!;
+        const column = name(key);
+        const test =
+          operator === "is"
+            ? `${column} is ${value === "null" ? "null" : "true"}`
+            : operator === "in"
+              ? `${column} in (${value.slice(1, -1).split(",").map((item) => bind(item.replaceAll('"', "")))})`
+              : `${column} ${{ eq: "=", gte: ">=", gt: ">", lte: "<=", lt: "<" }[operator]} ${bind(value)}`;
+        return not ? `not (${test})` : test;
+      });
+    const where = () => (conditions.length ? ` where ${conditions.join(" and ")}` : "");
+
     if (request.method === "GET") {
       const columns = (url.searchParams.get("select") ?? "*").split(",").map((c) => (c === "*" ? c : name(c)));
-      return (await tx.query(`select ${columns} from public.${table}`)).rows;
+      const order = url.searchParams
+        .get("order")
+        ?.split(",")
+        .map((part) => {
+          const [column, direction, nulls] = part.split(".");
+          return `${name(column)} ${direction === "desc" ? "desc" : "asc"}${nulls ? ` nulls ${nulls.replace("nulls", "")}` : ""}`;
+        });
+      const limit = Math.min(Number(url.searchParams.get("limit") ?? 1000), 1000);
+      const offset = Number(url.searchParams.get("offset") ?? 0);
+      const sql = `select ${columns} from ${table}${where()}${order ? ` order by ${order}` : ""} limit ${limit} offset ${offset}`;
+      return (await tx.query<Json>(asJson(sql), params)).rows[0].rows;
     }
-    const columns = Object.keys(body).map(name);
-    const conflict = name(url.searchParams.get("on_conflict")!);
-    await tx.query(
-      `insert into public.${table} (${columns}) values (${columns.map((_, i) => `$${i + 1}`)})
-       on conflict (${conflict}) do update set ${columns.map((c) => `${c} = excluded.${c}`)}`,
-      Object.values(body).map(value),
-    );
+    if (request.method === "DELETE") {
+      if (!conditions.length) throw new Error("delete without a filter");
+      await tx.query(`delete from ${table}${where()}`, params);
+      return [];
+    }
+    if (request.method === "PATCH") {
+      if (!conditions.length) throw new Error("update without a filter");
+      const changes = Object.entries(body as object).map(([key, value]) => `${name(key)} = ${bindColumn(key, value)}`);
+      await tx.query(`update ${table} set ${changes}${where()}`, params);
+      return [];
+    }
+
+    const items = (Array.isArray(body) ? body : [body]) as Record<string, unknown>[];
+    const keys = Object.keys(items[0]);
+    const values = items.map((item) => `(${keys.map((key) => bindColumn(key, item[key]))})`);
+    const conflict = url.searchParams.get("on_conflict")?.split(",").map(name);
+    const merge = conflict && ` on conflict (${conflict}) do update set ${keys.map((key) => `${name(key)} = excluded.${name(key)}`)}`;
+    await tx.query(`insert into ${table} (${keys.map(name)}) values ${values}${merge ?? ""}`, params);
     return [];
   });
-  return [200, single ? rows[0] : rows];
+
+  if (!request.headers.accept?.includes("vnd.pgrst.object")) return [200, rows];
+  if (rows.length === 1) return [200, rows[0]];
+  return [406, { code: "PGRST116", message: "not one row", details: `The result contains ${rows.length} rows`, hint: null }];
 }
 
 await reset();
@@ -222,7 +283,7 @@ createServer(async (request, response) => {
     } else if (url.pathname === "/test/log") {
       reply = [200, log];
     } else if (url.pathname === "/test/dump") {
-      const tables = await Promise.all(["settings", "vault_keys", "tasks"].map((t) => db.query(`select * from public.${t}`)));
+      const tables = await Promise.all(["settings", "vault_keys", "transactions"].map((t) => db.query(`select * from public.${t}`)));
       reply = [200, tables.map((t) => t.rows)];
     } else {
       log.push({ method: request.method!, path: url.pathname, body: text });
