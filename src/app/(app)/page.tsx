@@ -1,77 +1,162 @@
-import { Check, ChevronRight, CircleAlert } from "lucide-react";
+import { ChevronRight, CircleAlert } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { MarkSlot } from "@/features/attendance/mark-slot";
+import { getPlaces, getTodaySlots } from "@/features/attendance/queries";
+import { DashboardCards } from "@/features/dashboard/cards";
+import { cardOrder } from "@/features/dashboard/order";
+import { Amount } from "@/features/money/amount";
+import { getAccounts, getMonthTotals } from "@/features/money/queries";
+import { TotalBalance } from "@/features/money/total-balance";
+import { getSettings } from "@/features/settings/queries";
+import { getOpenTasks } from "@/features/tasks/queries";
+import { TaskList } from "@/features/tasks/task-list";
+import { Button } from "@/components/ui/button";
 import { listAuthenticators, requireAdmin } from "@/lib/auth/session";
+import { addDays, longDate, monthOf, todayInDhaka, weekdayName } from "@/lib/dates";
+import { toBanglaDigits } from "@/lib/digits";
 
-const NEXT_MODULES = [
-  "Dashboard",
-  "Password Vault",
-  "Documents",
-  "Attendance",
-  "Balance ও Analytics",
-  "Tasks",
-  "Notes",
-  "Search ও Quick Add",
-  "Backup",
-  "Settings ও Activity Log",
-];
+const TASKS_SHOWN = 6;
 
 export default async function HomePage() {
   await requireAdmin();
-  const hasBackup = (await listAuthenticators()).length >= 2;
-  const now = new Date();
-  const inDhaka = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat("bn-BD", { timeZone: "Asia/Dhaka", ...options }).format(now);
+  const today = todayInDhaka();
+  const [settings, accounts, totals, slots, places, tasks, authenticators] = await Promise.all([
+    getSettings(),
+    getAccounts(),
+    getMonthTotals(monthOf(today)),
+    getTodaySlots(),
+    getPlaces(),
+    getOpenTasks(),
+    listAuthenticators(),
+  ]);
+
+  const total = accounts.reduce((sum, account) => sum + account.balance_minor, 0);
+  const dueNow = tasks.filter((task) => task.due_on !== null && task.due_on <= today);
+  const weekEnd = addDays(today, 7);
+  const upcoming = tasks.filter((task) => task.due_on !== null && task.due_on > today && task.due_on <= weekEnd);
+
+  const cards = {
+    money: (
+      <section aria-labelledby="money" className="px-4 md:px-0">
+        <h2 id="money" className="text-lg text-muted-foreground">
+          মোট balance
+        </h2>
+        {accounts.length > 0 ? (
+          <>
+            <TotalBalance minor={total} hidden={settings.hide_balance} />
+            <Link href="/money" className="mt-1 flex min-h-11 items-center gap-6">
+              <span>
+                <span className="text-sm text-muted-foreground">এই মাসে আয় </span>
+                <Amount minor={totals.income_minor} hidden={settings.hide_balance} className="font-medium" />
+              </span>
+              <span>
+                <span className="text-sm text-muted-foreground">ব্যয় </span>
+                <Amount minor={totals.expense_minor} hidden={settings.hide_balance} className="font-medium" />
+              </span>
+              <ChevronRight aria-hidden className="ml-auto size-5 text-muted-foreground" />
+            </Link>
+          </>
+        ) : (
+          <Start href="/money" label="প্রথম account যোগ করুন">
+            Cash, bKash বা bank যোগ করলে এখানে মোট টাকা দেখাবে।
+          </Start>
+        )}
+      </section>
+    ),
+    attendance: (
+      <section aria-labelledby="attendance" className="px-4 md:px-0">
+        <CardHeading id="attendance" title="আজকের attendance" href="/attendance" />
+        {slots.length > 0 ? (
+          <div className="space-y-5">
+            {slots.map((slot) => (
+              <MarkSlot key={`${slot.place_id}-${slot.session_no}`} slot={slot} />
+            ))}
+          </div>
+        ) : places.some((place) => !place.archived_at) ? (
+          <p className="text-muted-foreground">Routine-এ আজ কোনো class নেই।</p>
+        ) : (
+          <Start href="/attendance" label="Class যোগ করুন">
+            Class বা office-এর routine দিলে এখানে এক tap-এ হাজিরা দেওয়া যাবে।
+          </Start>
+        )}
+      </section>
+    ),
+    tasks: (
+      <section aria-labelledby="tasks">
+        <CardHeading id="tasks" title="আজকের কাজ" href="/tasks" className="px-4 md:px-0" />
+        {dueNow.length > 0 ? (
+          <TaskList tasks={dueNow.slice(0, TASKS_SHOWN)} today={today} />
+        ) : (
+          <p className="px-4 text-muted-foreground md:px-0">
+            {tasks.length > 0 ? "আজকের সব কাজ শেষ।" : "আজ কোনো কাজ নেই। + button চেপে যোগ করুন।"}
+          </p>
+        )}
+        {dueNow.length > TASKS_SHOWN && (
+          <Link href="/tasks" className="flex min-h-11 items-center px-4 font-medium text-primary md:px-0">
+            আরও {toBanglaDigits(dueNow.length - TASKS_SHOWN)}টা আছে
+          </Link>
+        )}
+      </section>
+    ),
+    upcoming: (
+      <section aria-labelledby="upcoming">
+        <CardHeading id="upcoming" title="আগামী ৭ দিন" href="/tasks?view=upcoming" className="px-4 md:px-0" />
+        {upcoming.length > 0 ? (
+          <TaskList tasks={upcoming.slice(0, TASKS_SHOWN)} today={today} />
+        ) : (
+          <p className="px-4 text-muted-foreground md:px-0">সামনের ৭ দিনে কিছু নেই।</p>
+        )}
+      </section>
+    ),
+  };
 
   return (
     <>
       <header className="mb-7 px-4 md:px-0">
-        <p className="text-lg text-muted-foreground">{inDhaka({ weekday: "long" })}</p>
-        <h1 className="text-4xl font-semibold">{inDhaka({ day: "numeric", month: "long" })}</h1>
+        <p className="text-lg text-muted-foreground">{weekdayName(today)}</p>
+        <h1 className="text-3xl font-semibold">{longDate(today)}</h1>
       </header>
 
-      <section aria-labelledby="security" className="mb-9">
-        <h2 id="security" className="mb-2 px-4 text-xl font-semibold md:px-0">
-          নিরাপত্তা
-        </h2>
-        <ul className="khata">
-          <Done>2FA চালু আছে</Done>
-          <Done>Vault-এর key তৈরি, শুধু master password বা recovery key দিয়ে খোলে</Done>
-          {hasBackup ? (
-            <Done>Backup authenticator আছে</Done>
-          ) : (
-            <li>
-              <CircleAlert aria-hidden className="size-5.5 text-destructive" />
-              <Link href="/setup/backup" className="flex h-full items-center justify-between gap-3">
-                <span>
-                  Backup authenticator নেই। ফোন হারালে login আটকে যাবে।
-                  <span className="block font-medium text-primary">এখন যোগ করুন</span>
-                </span>
-                <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-              </Link>
-            </li>
-          )}
-        </ul>
-      </section>
+      {authenticators.length < 2 && (
+        <Link
+          href="/setup/backup"
+          className="mb-8 flex items-center gap-3 border-y border-destructive/50 bg-card px-4 py-3 md:rounded-md md:border-x"
+        >
+          <CircleAlert aria-hidden className="size-5.5 shrink-0 text-destructive" />
+          <span className="flex-1">
+            Backup authenticator নেই। ফোন হারালে login আটকে যাবে।
+            <span className="block font-medium text-primary">এখন যোগ করুন</span>
+          </span>
+          <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+        </Link>
+      )}
 
-      <section aria-labelledby="next" className="px-4 md:px-0">
-        <h2 id="next" className="mb-2 text-xl font-semibold">
-          Phase 1-এ যা আসবে
-        </h2>
-        <ul className="grid gap-x-8 gap-y-1 text-muted-foreground sm:grid-cols-2">
-          {NEXT_MODULES.map((name) => (
-            <li key={name}>{name}</li>
-          ))}
-        </ul>
-      </section>
+      <DashboardCards order={cardOrder(settings.dashboard_order)} cards={cards} />
     </>
   );
 }
 
-function Done({ children }: { children: string }) {
+function CardHeading({ id, title, href, className = "" }: { id: string; title: string; href: string; className?: string }) {
   return (
-    <li>
-      <Check aria-hidden className="size-5.5 text-primary" />
-      <span>{children}</span>
-    </li>
+    <div className={`mb-1.5 flex items-center justify-between ${className}`}>
+      <h2 id={id} className="text-xl font-semibold">
+        {title}
+      </h2>
+      <Link href={href} aria-label={`${title}: সব দেখুন`} className="-mr-2 inline-flex min-h-11 items-center px-2 font-medium text-primary">
+        সব দেখুন
+      </Link>
+    </div>
+  );
+}
+
+function Start({ href, label, children }: { href: string; label: string; children: ReactNode }) {
+  return (
+    <div className="mt-1 space-y-3">
+      <p className="text-muted-foreground">{children}</p>
+      <Button asChild size="sm">
+        <Link href={href}>{label}</Link>
+      </Button>
+    </div>
   );
 }

@@ -184,6 +184,11 @@
     padding: 0.625rem 1rem 0.625rem 1.25rem;
     min-width: 0;
   }
+  /* The whole row can be tapped, not only the words. */
+  .khata > li > :is(a, button):last-child {
+    align-self: stretch;
+    height: auto;
+  }
 
   .page-enter {
     animation: page-enter 180ms ease-out;

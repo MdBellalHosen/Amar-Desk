@@ -2,7 +2,7 @@
 
 import { setNonce } from "get-nonce";
 import { WifiOff } from "lucide-react";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 function watchConnection(onChange: () => void) {
   window.addEventListener("online", onChange);
@@ -15,7 +15,11 @@ function watchConnection(onChange: () => void) {
 
 /** Service worker, offline notice, and the nonce that lets a dialog's scroll lock pass the CSP. */
 export function ClientSetup({ nonce }: { nonce?: string }) {
-  if (typeof window !== "undefined" && nonce) setNonce(nonce);
+  // Once, with the nonce of the page the browser really loaded. Later navigations inside the app
+  // bring a new nonce from the server, and this page's CSP would refuse that one.
+  useState(() => {
+    if (typeof window !== "undefined" && nonce) setNonce(nonce);
+  });
 
   useEffect(() => {
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {

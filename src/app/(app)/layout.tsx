@@ -1,15 +1,25 @@
 import type { ReactNode } from "react";
+import { Toaster } from "@/components/toast";
+import { getPlaces, getTodaySlots } from "@/features/attendance/queries";
+import { getMoneyChoices } from "@/features/money/queries";
 import { Navigation } from "@/features/shell/navigation";
+import { QuickAdd } from "@/features/shell/quick-add";
 import { requireAdmin } from "@/lib/auth/session";
+import { todayInDhaka } from "@/lib/dates";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   await requireAdmin();
+  const [money, slots, places] = await Promise.all([getMoneyChoices(), getTodaySlots(), getPlaces()]);
+  const hasPlaces = places.some((place) => !place.archived_at);
   return (
     <div className="md:flex">
-      <Navigation />
+      <Navigation
+        quickAdd={<QuickAdd money={money} slots={slots} hasPlaces={hasPlaces} today={todayInDhaka()} />}
+      />
       <main className="mx-auto w-full max-w-3xl flex-1 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:px-6 md:py-10">
         {children}
       </main>
+      <Toaster />
     </div>
   );
 }

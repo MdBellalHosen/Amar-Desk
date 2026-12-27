@@ -6,8 +6,15 @@ const root = new URL("../../", import.meta.url);
 export const OWNER = { id: "11111111-1111-4111-8111-111111111111", email: "owner@example.com" };
 export const STRANGER = { id: "22222222-2222-4222-8222-222222222222", email: "stranger@example.com" };
 
+let snapshot: Promise<Blob> | undefined;
+
 /** A real Postgres (in WebAssembly) with every migration in supabase/migrations applied. */
 export async function createTestDb() {
+  snapshot ??= migrate().then((db) => db.dumpDataDir("none"));
+  return new PGlite({ loadDataDir: await snapshot });
+}
+
+async function migrate() {
   const db = new PGlite();
   await db.exec(await readFile(new URL("tests/support/supabase-shim.sql", root), "utf8"));
 

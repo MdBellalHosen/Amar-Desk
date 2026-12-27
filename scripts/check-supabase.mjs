@@ -40,7 +40,17 @@ try {
     report(signup.status >= 400 && signup.status < 500, "Sign-up API নতুন user বানায় না", "Authentication → Users দেখুন, test user হয়ে থাকলে মুছুন।");
   }
 
-  for (const table of ["tasks", "settings", "vault_keys"]) {
+  const tables = [
+    "settings",
+    "vault_keys",
+    "tasks",
+    "accounts",
+    "categories",
+    "transactions",
+    "attendance_places",
+    "attendance_records",
+  ];
+  for (const table of tables) {
     const { status, body } = await call(`/rest/v1/${table}?select=*&limit=1`);
     const missing = status === 404;
     report(
