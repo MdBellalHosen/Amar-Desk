@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { Toaster } from "@/components/toast";
 import { getPlaces, getTodaySlots } from "@/features/attendance/queries";
-import { getMoneyChoices } from "@/features/money/queries";
+import { getMoneyChoices, recurringIsDue } from "@/features/money/queries";
+import { RecurringPoster } from "@/features/money/recurring-poster";
 import { Navigation } from "@/features/shell/navigation";
 import { QuickAdd } from "@/features/shell/quick-add";
 import { VaultProvider } from "@/features/vault/vault-provider";
@@ -10,7 +11,12 @@ import { todayInDhaka } from "@/lib/dates";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   await requireAdmin();
-  const [money, slots, places] = await Promise.all([getMoneyChoices(), getTodaySlots(), getPlaces()]);
+  const [money, slots, places, recurringDue] = await Promise.all([
+    getMoneyChoices(),
+    getTodaySlots(),
+    getPlaces(),
+    recurringIsDue(),
+  ]);
   const hasPlaces = places.some((place) => !place.archived_at);
   return (
     <VaultProvider>
@@ -22,6 +28,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           {children}
         </main>
         <Toaster />
+        {recurringDue && <RecurringPoster />}
       </div>
     </VaultProvider>
   );

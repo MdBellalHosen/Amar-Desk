@@ -46,7 +46,7 @@ export async function hasLeftovers(): Promise<boolean> {
   const { trash, unfinished } = purgeLimits();
   const found = await Promise.all([
     rows(supabase.from("documents").select("id").lt("deleted_at", trash).limit(1)),
-    rows(supabase.from("documents").select("id").is("uploaded_at", null).lt("created_at", unfinished).limit(1)),
+    rows(supabase.from("documents").select("id").is("uploaded_at", null).eq("restoring", false).lt("created_at", unfinished).limit(1)),
   ]);
   return found.some((list) => list.length > 0);
 }

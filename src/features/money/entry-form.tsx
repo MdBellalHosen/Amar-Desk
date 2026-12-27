@@ -14,7 +14,8 @@ import { Select } from "@/components/ui/select";
 import { useSubmit } from "@/components/use-submit";
 import { saveReceipt } from "@/features/documents/receipt";
 import { takaInput } from "@/lib/money";
-import { deleteEntry, type EntryInput, saveEntry } from "./actions";
+import { REPEATS } from "@/features/tasks/types";
+import { deleteEntry, type EntryInput, type RecurringInput, saveEntry, saveRecurring } from "./actions";
 import type { MoneyChoices } from "./types";
 
 type Kind = "expense" | "income" | "transfer";
@@ -45,8 +46,13 @@ export function EntryForm({ choices, today, entry, onDone }: EntryFormProps) {
   const [kind, setKind] = useState<Kind>(entry?.kind ?? "expense");
   const [category, setCategory] = useState(entry?.category_id ?? "");
   const [receipt, setReceipt] = useState<File>();
+  const [repeat, setRepeat] = useState<RecurringInput["repeat_rule"] | "">("");
   const saving = useSubmit(
     async (input: EntryInput) => {
+      if (repeat && input.kind !== "transfer") {
+        const { kind, amount, account_id, category_id, occurred_on, note } = input;
+        return saveRecurring({ kind, amount, account_id, category_id, occurred_on, note, repeat_rule: repeat });
+      }
       if (!receipt || input.kind === "transfer") return saveEntry(input);
       const saved = await saveReceipt(receipt, input.occurred_on);
       return "error" in saved ? saved : saveEntry({ ...input, receipt_id: saved.id });
@@ -165,7 +171,24 @@ export function EntryForm({ choices, today, entry, onDone }: EntryFormProps) {
       <Field label="Note">
         {(id) => <Input id={id} name="note" autoComplete="off" maxLength={500} defaultValue={entry?.note ?? ""} />}
       </Field>
-      {kind !== "transfer" && (
+      {!entry && kind !== "transfer" && (
+        <Field
+          label="বারবার হবে?"
+          hint={repeat ? "ওই তারিখে নিজে থেকেই যোগ হবে। থামাতে Money → Recurring।" : undefined}
+        >
+          {(id) => (
+            <Select id={id} value={repeat} onChange={(event) => setRepeat(event.target.value as typeof repeat)}>
+              <option value="">না, একবারই</option>
+              {Object.entries(REPEATS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+      )}
+      {kind !== "transfer" && !repeat && (
         <div className="flex flex-wrap items-center gap-x-4">
           <label className="relative -ml-3 inline-flex min-h-11 max-w-full items-center gap-2 rounded-md px-3 font-medium text-primary has-focus-visible:outline-2">
             <Paperclip aria-hidden className="size-5 shrink-0" />

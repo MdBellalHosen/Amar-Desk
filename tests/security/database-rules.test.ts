@@ -29,6 +29,10 @@ const seed: Record<string, string> = {
   attendance_records: `insert into public.attendance_records (user_id, place_id, date, status)
     values ('${OWNER.id}', '${id(2)}', '2026-12-28', 'present')`,
   tasks: `insert into public.tasks (user_id, title) values ('${OWNER.id}', 'secret task')`,
+  notes: `insert into public.notes (user_id, title) values ('${OWNER.id}', 'x')`,
+  activity_log: `insert into public.activity_log (user_id, action) values ('${OWNER.id}', 'login')`,
+  recurring_entries: `insert into public.recurring_entries (user_id, type, account_id, amount_minor, repeat_rule, anchor, next_on)
+    values ('${OWNER.id}', 'expense', '${id(1)}', 100, 'monthly', '2099-01-01', '2099-01-01')`,
   vault_items: `insert into public.vault_items (id, user_id, ciphertext, iv)
     values ('${id(3)}', '${OWNER.id}', '${"A".repeat(24)}', '${"C".repeat(16)}')`,
   documents: `insert into public.documents (id, user_id, storage_path, mode, category, size, title, mime_type)
@@ -127,6 +131,20 @@ describe("PRD section 10: 2FA ছাড়া কোনো table বা file প
       ).rejects.toThrow(/row-level security/);
     });
 
+    it("backup নামাতে, restore করতে বা search করতে পারে না", async () => {
+      const attempt = (sql: string) =>
+        runAs(db, caller, (tx) => tx.query<{ out: unknown }>(sql)).then(
+          (result) => JSON.stringify(result.rows),
+          (error) => {
+            expect(String(error)).toMatch(/permission denied|not allowed/);
+            return "";
+          },
+        );
+      expect(await attempt("select public.export_data() as out")).not.toContain("secret task");
+      expect(await attempt("select * from public.search_all('secret')")).not.toContain("secret task");
+      expect(await attempt("select public.restore_data('{}', '{}', '{}') as out")).toBe("");
+    });
+
     it("setup শেষ করতে পারে না", async () => {
       await expect(
         runAs(db, caller, (tx) =>
@@ -134,6 +152,12 @@ describe("PRD section 10: 2FA ছাড়া কোনো table বা file প
         ),
       ).rejects.toThrow(/not allowed|permission denied/);
     });
+  });
+
+  it("Activity Log Admin নিজেও বদলাতে বা মুছতে পারে না", async () => {
+    for (const sql of ["update public.activity_log set action = 'other'", "delete from public.activity_log"]) {
+      await expect(runAs(db, ownerWith2fa, (tx) => tx.query(sql))).rejects.toThrow(/permission denied/);
+    }
   });
 
   it("Admin অন্য কারও নামে row লিখতে পারে না", async () => {

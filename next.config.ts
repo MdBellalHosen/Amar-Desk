@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   // cacheComponents stays off: the Content Security Policy in src/proxy.ts puts a new nonce in
   // every page, and Next.js cannot combine nonces with prerendered shells.
   poweredByHeader: false,
+  // A restore sends the data of a backup, gzipped. Vercel itself stops at 4.5 MB.
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   turbopack: {
     rules: {
       "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" },

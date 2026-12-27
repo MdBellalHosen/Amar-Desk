@@ -35,7 +35,7 @@ export async function addAuthenticator(page: Page) {
   return secret;
 }
 
-export async function setUp(page: Page) {
+export async function setUp(page: Page, master = MASTER_PASSWORD) {
   await login(page, TEMPORARY);
   await expect(page.getByRole("heading", { name: "2FA চালু করুন" })).toBeVisible();
   const secret = await addAuthenticator(page);
@@ -44,8 +44,8 @@ export async function setUp(page: Page) {
   await page.getByLabel("আবার লিখুন", { exact: true }).fill(LOGIN_PASSWORD);
   await page.getByRole("button", { name: "Password বসান" }).click();
 
-  await page.getByLabel("Master password", { exact: true }).fill(MASTER_PASSWORD);
-  await page.getByLabel("আবার লিখুন", { exact: true }).fill(MASTER_PASSWORD);
+  await page.getByLabel("Master password", { exact: true }).fill(master);
+  await page.getByLabel("আবার লিখুন", { exact: true }).fill(master);
   await page.getByRole("button", { name: "Vault-এর key তৈরি করুন" }).click();
 
   await expect(page.getByTestId("recovery-key").locator("li")).toHaveCount(14);

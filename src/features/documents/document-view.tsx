@@ -15,6 +15,7 @@ import type { Bytes } from "@/lib/crypto/bytes";
 import { type DocumentMeta, openFile, sealDocumentMeta } from "@/lib/crypto/records";
 import { friendlyDate } from "@/lib/dates";
 import { downloadName, FILE_TYPES, formatSize, isImage, isMimeType, readBytes } from "@/lib/files";
+import { canShareFile, downloadFile, shareFile } from "@/lib/save-file";
 import { parseTags } from "@/lib/tags";
 import { documentUrl, trashDocument, updateDocument } from "./actions";
 import { type DocumentDetails, DocumentFields } from "./document-fields";
@@ -85,24 +86,8 @@ function OpenDocument({ row, meta, vaultKey, folders, today }: OpenDocumentProps
   const type = isMimeType(meta.mimeType) ? meta.mimeType : "application/pdf";
   const fileName = downloadName(meta.title, type);
 
-  function download() {
-    const url = URL.createObjectURL(new Blob([bytes!], { type }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = fileName;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  }
-
-  /** On an iPhone this is the way to Files, Print, WhatsApp and the rest. */
-  async function share() {
-    const file = new File([bytes!], fileName, { type });
-    await navigator.share({ files: [file] }).catch(() => {});
-  }
-  const canShare =
-    bytes !== undefined &&
-    typeof navigator.canShare === "function" &&
-    navigator.canShare({ files: [new File(["x"], fileName, { type })] });
+  const file = () => new Blob([bytes!], { type });
+  const canShare = bytes !== undefined && canShareFile(fileName, type);
 
   return (
     <>
@@ -139,11 +124,11 @@ function OpenDocument({ row, meta, vaultKey, folders, today }: OpenDocumentProps
 
       <div className="flex flex-wrap gap-2 px-4 md:px-0">
         {canShare && (
-          <Button size="sm" onClick={share}>
+          <Button size="sm" onClick={() => shareFile(file(), fileName)}>
             <Share aria-hidden /> Share বা Files-এ রাখুন
           </Button>
         )}
-        <Button variant="outline" size="sm" disabled={!bytes} onClick={download}>
+        <Button variant="outline" size="sm" disabled={!bytes} onClick={() => downloadFile(file(), fileName)}>
           <Download aria-hidden /> নামান
         </Button>
         <Button variant="outline" size="sm" onClick={() => setEditing(true)}>

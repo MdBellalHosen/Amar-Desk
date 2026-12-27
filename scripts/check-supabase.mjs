@@ -51,6 +51,9 @@ try {
     "attendance_records",
     "vault_items",
     "documents",
+    "notes",
+    "activity_log",
+    "recurring_entries",
   ];
   for (const table of tables) {
     const { status, body } = await call(`/rest/v1/${table}?select=*&limit=1`);

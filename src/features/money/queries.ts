@@ -1,9 +1,9 @@
 import "server-only";
 import { cache } from "react";
-import { addMonths, monthStart } from "@/lib/dates";
+import { addDays, addMonths, monthStart, todayInDhaka } from "@/lib/dates";
 import { rows } from "@/lib/query";
 import { createClient } from "@/lib/supabase/server";
-import type { Account, Category, MoneyChoices, Transaction } from "./types";
+import type { Account, Category, MoneyChoices, Recurring, Transaction } from "./types";
 
 export const getAccounts = cache(async (): Promise<Account[]> => {
   const supabase = await createClient();
@@ -24,17 +24,31 @@ export const getCategories = cache(async (): Promise<Category[]> => {
   );
 });
 
-export async function getTransactions(month: string): Promise<Transaction[]> {
+export const getTransactions = (month: string) =>
+  getAllTransactions(monthStart(month), addDays(monthStart(addMonths(month, 1)), -1));
+
+const COLUMNS = "id,account_id,type,amount_minor,category_id,transfer_id,occurred_on,note,receipt_id";
+const PAGE = 1000; // the most Supabase returns at once
+
+/** Newest first, page by page. Without dates: everything there is. */
+export async function getAllTransactions(from = "0001-01-01", to = "9999-12-31"): Promise<Transaction[]> {
   const supabase = await createClient();
-  return rows<Transaction>(
-    supabase
-      .from("transactions")
-      .select("id,account_id,type,amount_minor,category_id,transfer_id,occurred_on,note,receipt_id")
-      .gte("occurred_on", monthStart(month))
-      .lt("occurred_on", monthStart(addMonths(month, 1)))
-      .order("occurred_on", { ascending: false })
-      .order("created_at", { ascending: false }),
-  );
+  const all: Transaction[] = [];
+  for (let start = 0; ; start += PAGE) {
+    const page = await rows<Transaction>(
+      supabase
+        .from("transactions")
+        .select(COLUMNS)
+        .gte("occurred_on", from)
+        .lte("occurred_on", to)
+        .order("occurred_on", { ascending: false })
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(start, start + PAGE - 1),
+    );
+    all.push(...page);
+    if (page.length < PAGE) return all;
+  }
 }
 
 export async function getMonthTotals(month: string) {
@@ -65,4 +79,20 @@ export const getMoneyChoices = cache(async (): Promise<MoneyChoices> => {
     categories: categories.filter((category) => !category.archived_at),
     lastAccountId: last[0]?.account_id ?? null,
   };
+});
+
+export async function getRecurring(): Promise<Recurring[]> {
+  const supabase = await createClient();
+  return rows<Recurring>(
+    supabase
+      .from("recurring_entries")
+      .select("id,type,account_id,category_id,amount_minor,note,repeat_rule,next_on")
+      .order("next_on"),
+  );
+}
+
+export const recurringIsDue = cache(async (): Promise<boolean> => {
+  const supabase = await createClient();
+  const due = await rows(supabase.from("recurring_entries").select("id").lte("next_on", todayInDhaka()).limit(1));
+  return due.length > 0;
 });

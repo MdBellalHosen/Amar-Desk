@@ -2,11 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { logActivity } from "@/features/activity/log";
 import { requireAdmin } from "@/lib/auth/session";
+import { withoutDuplicates } from "@/lib/csv-import";
 import { isDate } from "@/lib/dates";
 import { parseTaka } from "@/lib/money";
 import { type ActionResult, rows, SAVE_FAILED } from "@/lib/query";
 import { createClient } from "@/lib/supabase/server";
+import { getAccounts, getAllTransactions, getCategories } from "./queries";
 
 const DEFAULT_CATEGORIES = {
   expense: ["খাবার", "যাতায়াত", "বাসা", "Bill", "কেনাকাটা", "পড়াশোনা", "চিকিৎসা", "বিনোদন", "অন্যান্য"],
@@ -215,4 +218,114 @@ export async function archiveCategory(input: { id: string; archived: boolean }):
     .update({ archived_at: input.archived ? new Date().toISOString() : null })
     .eq("id", z.uuid().parse(input.id));
   return error ? { error: SAVE_FAILED } : done();
+}
+
+const recurringInput = z.strictObject({
+  kind: z.enum(["income", "expense"]),
+  amount,
+  account_id: z.uuid("Account বেছে নিন।"),
+  category_id: optionalId,
+  occurred_on: day,
+  note,
+  repeat_rule: z.enum(["daily", "weekly", "monthly", "yearly"]),
+});
+export type RecurringInput = z.input<typeof recurringInput>;
+
+/** Saves the rule. The entries themselves, today's too, are written by post_recurring. */
+export async function saveRecurring(input: RecurringInput): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = recurringInput.safeParse(input);
+  if (!parsed.success) return firstError(parsed.error);
+  const { kind, amount: amount_minor, occurred_on, ...rest } = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("recurring_entries")
+    .insert({ ...rest, type: kind, amount_minor, anchor: occurred_on, next_on: occurred_on });
+  if (error) return { error: SAVE_FAILED };
+  await supabase.rpc("post_recurring");
+  return done();
+}
+
+export async function stopRecurring(input: { id: string }): Promise<ActionResult> {
+  await requireAdmin();
+  const supabase = await createClient();
+  const { error } = await supabase.from("recurring_entries").delete().eq("id", z.uuid().parse(input.id));
+  return error ? { error: SAVE_FAILED } : done();
+}
+
+/** Runs when the app opens and something is due. Returns how many entries were added. */
+export async function postRecurring(): Promise<number> {
+  await requireAdmin();
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("post_recurring");
+  revalidatePath("/", "layout");
+  return Number(data ?? 0);
+}
+
+const importInput = z.strictObject({
+  account_id: z.uuid("কোন account-এ যাবে, বেছে নিন।"),
+  entries: z
+    .array(
+      z.strictObject({
+        type: z.enum(["income", "expense"]),
+        amount_minor: z.int().positive().max(100_000_000_000_000),
+        occurred_on: day,
+        category: z.string().trim().max(40),
+        account: z.string().trim(),
+        note,
+      }),
+    )
+    .min(1)
+    .max(5000, "এক file-এ ৫০০০-এর বেশি entry নেওয়া যায় না। ভাগ করে দিন।"),
+});
+
+/** Accounts and categories are matched by name. A new category is made, a new account is not. */
+export async function importEntries(
+  input: z.input<typeof importInput>,
+): Promise<{ added: number; already: number } | { error: string }> {
+  await requireAdmin();
+  const parsed = importInput.safeParse(input);
+  if (!parsed.success) return firstError(parsed.error);
+  const { account_id, entries } = parsed.data;
+  const supabase = await createClient();
+
+  const same = (text: string) => text.normalize("NFKC").trim().toLowerCase();
+  const accounts = new Map((await getAccounts()).map((account) => [same(account.name), account.id]));
+  const keyOf = (kind: string, name: string) => `${kind}/${same(name)}`;
+  const known = new Set((await getCategories()).map((category) => keyOf(category.kind, category.name)));
+  const missing = new Map(
+    entries
+      .filter((entry) => entry.category && !known.has(keyOf(entry.type, entry.category)))
+      .map((entry) => [keyOf(entry.type, entry.category), { kind: entry.type, name: entry.category }]),
+  );
+  if (missing.size > 0) {
+    const { error } = await supabase.from("categories").insert([...missing.values()]);
+    if (error) return { error: SAVE_FAILED };
+  }
+  const categories = new Map(
+    (await rows<{ id: string; kind: string; name: string }>(supabase.from("categories").select("id,kind,name"))).map(
+      (category) => [keyOf(category.kind, category.name), category.id],
+    ),
+  );
+
+  const dates = entries.map((entry) => entry.occurred_on).sort();
+  const incoming = entries.map((entry) => ({
+    type: entry.type,
+    amount_minor: entry.amount_minor,
+    occurred_on: entry.occurred_on,
+    note: entry.note ?? "",
+    account_id: accounts.get(same(entry.account)) ?? account_id,
+    category_id: categories.get(keyOf(entry.type, entry.category)) ?? null,
+  }));
+  const fresh = withoutDuplicates(incoming, await getAllTransactions(dates[0], dates.at(-1)));
+  if (fresh.length > 0) {
+    // One request, so either every entry is added or none is.
+    const { error } = await supabase
+      .from("transactions")
+      .insert(fresh.map((entry) => ({ ...entry, note: entry.note || null })));
+    if (error) return { error: SAVE_FAILED };
+    await logActivity("csv_imported", String(fresh.length));
+  }
+  revalidatePath("/", "layout");
+  return { added: fresh.length, already: incoming.length - fresh.length };
 }

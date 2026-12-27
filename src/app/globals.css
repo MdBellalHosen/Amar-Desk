@@ -38,6 +38,14 @@
   --cover: #0b4a38;
   --cover-spine: #083a2c;
   --margin-line: #d9485f;
+  --chart-income: #0c7a5a;
+  --chart-expense: #b9770e;
+  --chart-1: #6b4104;
+  --chart-2: #8f5a08;
+  --chart-3: #ad7010;
+  --chart-4: #c4861f;
+  --chart-5: #d49b41;
+  --chart-other: #8b9a93;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -64,6 +72,14 @@
     --cover: #0a2e24;
     --cover-spine: #07231b;
     --margin-line: #c2566a;
+    --chart-income: #3fae88;
+    --chart-expense: #c98f2e;
+    --chart-1: #f0c989;
+    --chart-2: #d9a550;
+    --chart-3: #bb8226;
+    --chart-4: #946216;
+    --chart-5: #6d4710;
+    --chart-other: #60736a;
   }
 }
 
@@ -90,6 +106,14 @@
   --cover: #0a2e24;
   --cover-spine: #07231b;
   --margin-line: #c2566a;
+  --chart-income: #3fae88;
+  --chart-expense: #c98f2e;
+  --chart-1: #f0c989;
+  --chart-2: #d9a550;
+  --chart-3: #bb8226;
+  --chart-4: #946216;
+  --chart-5: #6d4710;
+  --chart-other: #60736a;
 }
 
 @theme inline {

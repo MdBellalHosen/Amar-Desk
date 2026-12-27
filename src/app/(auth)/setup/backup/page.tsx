@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Backup authenticator" };
 
 export default async function BackupAuthenticatorPage() {
   await requireAdmin();
-  if ((await listAuthenticators()).length >= 2) redirect("/more");
+  if ((await listAuthenticators()).length >= 2) redirect("/settings");
   return (
     <>
       <h1 className="text-2xl font-semibold">Backup authenticator যোগ করুন</h1>

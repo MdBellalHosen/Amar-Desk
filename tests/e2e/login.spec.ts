@@ -130,7 +130,7 @@ test("backup authenticator, theme, menu ও quick add", async ({ page }) => {
   const problems = watchForErrors(page);
   await setUp(page);
   await addAuthenticator(page);
-  await expect(page).toHaveURL("/more");
+  await expect(page).toHaveURL("/settings");
   await expect(page.getByText("Backup authenticator", { exact: true })).toBeVisible();
 
   await page.getByText("Dark", { exact: true }).click();

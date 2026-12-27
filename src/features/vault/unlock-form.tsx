@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { isAcceptablePassword } from "@/lib/password-rules";
-import { replaceMasterKey } from "./actions";
+import { replaceMasterKey, reportVaultOpened } from "./actions";
 import type { VaultKeys } from "./types";
 import { useVault } from "./vault-provider";
 
@@ -44,6 +44,7 @@ function MasterForm({ keys, onForgot }: { keys: VaultKeys; onForgot: () => void 
       await repaint();
       const { unlockWithMasterPassword } = await import("@/lib/crypto/vault-key");
       vault.open(await unlockWithMasterPassword(password, keys.master));
+      void reportVaultOpened().catch(() => {});
     } catch (failure) {
       setError(isWrongKey(failure) ? "Master password মেলেনি।" : NOT_NOW);
       setPending(false);

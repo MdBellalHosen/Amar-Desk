@@ -4,10 +4,16 @@ import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
-type ConfirmButtonProps = { label: string; question: string; onConfirm: () => void; disabled?: boolean };
+type ConfirmButtonProps = {
+  label: string;
+  question: string;
+  confirm?: string;
+  onConfirm: () => void;
+  disabled?: boolean;
+};
 
 /** Deleting takes two taps, and the second button is not where the first one was. */
-export function ConfirmButton({ label, question, onConfirm, disabled }: ConfirmButtonProps) {
+export function ConfirmButton({ label, question, confirm = "হ্যাঁ, মুছুন", onConfirm, disabled }: ConfirmButtonProps) {
   const [asking, setAsking] = useState(false);
   if (!asking) {
     return (
@@ -30,7 +36,7 @@ export function ConfirmButton({ label, question, onConfirm, disabled }: ConfirmB
           disabled={disabled}
           onClick={onConfirm}
         >
-          হ্যাঁ, মুছুন
+          {confirm}
         </Button>
       </div>
     </div>
