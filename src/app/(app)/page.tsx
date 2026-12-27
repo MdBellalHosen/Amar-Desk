@@ -1,8 +1,9 @@
-import { ChevronRight, CircleAlert } from "lucide-react";
+import { ChevronRight, CircleAlert, Search } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { MarkSlot } from "@/features/attendance/mark-slot";
 import { getPlaces, getTodaySlots } from "@/features/attendance/queries";
+import { backupIsDue } from "@/features/backup/queries";
 import { DashboardCards } from "@/features/dashboard/cards";
 import { cardOrder } from "@/features/dashboard/order";
 import { Amount } from "@/features/money/amount";
@@ -21,7 +22,7 @@ const TASKS_SHOWN = 6;
 export default async function HomePage() {
   await requireAdmin();
   const today = todayInDhaka();
-  const [settings, accounts, totals, slots, places, tasks, authenticators] = await Promise.all([
+  const [settings, accounts, totals, slots, places, tasks, authenticators, backupDue] = await Promise.all([
     getSettings(),
     getAccounts(),
     getMonthTotals(monthOf(today)),
@@ -29,6 +30,7 @@ export default async function HomePage() {
     getPlaces(),
     getOpenTasks(),
     listAuthenticators(),
+    backupIsDue(),
   ]);
 
   const total = accounts.reduce((sum, account) => sum + account.balance_minor, 0);
@@ -113,23 +115,27 @@ export default async function HomePage() {
 
   return (
     <>
-      <header className="mb-7 px-4 md:px-0">
-        <p className="text-lg text-muted-foreground">{weekdayName(today)}</p>
-        <h1 className="text-3xl font-semibold">{longDate(today)}</h1>
+      <header className="mb-7 flex items-start justify-between px-4 md:px-0">
+        <div>
+          <p className="text-lg text-muted-foreground">{weekdayName(today)}</p>
+          <h1 className="text-3xl font-semibold">{longDate(today)}</h1>
+        </div>
+        <Button asChild variant="ghost" size="icon" className="-mr-2">
+          <Link href="/search" aria-label="সব জায়গায় খুঁজুন">
+            <Search aria-hidden />
+          </Link>
+        </Button>
       </header>
 
       {authenticators.length < 2 && (
-        <Link
-          href="/setup/backup"
-          className="mb-8 flex items-center gap-3 border-y border-destructive/50 bg-card px-4 py-3 md:rounded-md md:border-x"
-        >
-          <CircleAlert aria-hidden className="size-5.5 shrink-0 text-destructive" />
-          <span className="flex-1">
-            Backup authenticator নেই। ফোন হারালে login আটকে যাবে।
-            <span className="block font-medium text-primary">এখন যোগ করুন</span>
-          </span>
-          <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-        </Link>
+        <Notice href="/setup/backup" action="এখন যোগ করুন">
+          Backup authenticator নেই। ফোন হারালে login আটকে যাবে।
+        </Notice>
+      )}
+      {backupDue && (
+        <Notice href="/backup" action="এখন backup নিন">
+          এক সপ্তাহের মধ্যে কোনো backup নেওয়া হয়নি।
+        </Notice>
       )}
 
       <DashboardCards order={cardOrder(settings.dashboard_order)} cards={cards} />
@@ -158,5 +164,22 @@ function Start({ href, label, children }: { href: string; label: string; childre
         <Link href={href}>{label}</Link>
       </Button>
     </div>
+  );
+}
+
+/** Something the Admin has to do, not only read. */
+function Notice({ href, action, children }: { href: string; action: string; children: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="mb-6 flex items-center gap-3 border-y border-destructive/50 bg-card px-4 py-3 md:rounded-md md:border-x"
+    >
+      <CircleAlert aria-hidden className="size-5.5 shrink-0 text-destructive" />
+      <span className="flex-1">
+        {children}
+        <span className="block font-medium text-primary">{action}</span>
+      </span>
+      <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+    </Link>
   );
 }

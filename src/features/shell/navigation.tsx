@@ -6,18 +6,20 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-type Tab = { href: string; label: string; icon: LucideIcon };
-
-/** Pages that are opened from More, so More stays lit while they are open. */
-const UNDER_MORE = ["/tasks", "/attendance", "/vault", "/documents"];
+type Tab = { href: string; label: string; icon: LucideIcon; /** Pages that belong to this tab. */ also?: string[] };
 
 const BEFORE: Tab[] = [
   { href: "/", label: "Home", icon: House },
-  { href: "/money", label: "Money", icon: Wallet },
+  { href: "/money", label: "Money", icon: Wallet, also: ["/analytics"] },
 ];
 const AFTER: Tab[] = [
   { href: "/chat", label: "Chat", icon: MessageCircle },
-  { href: "/more", label: "More", icon: Menu },
+  {
+    href: "/more",
+    label: "More",
+    icon: Menu,
+    also: ["/tasks", "/attendance", "/vault", "/documents", "/notes", "/backup", "/settings", "/search"],
+  },
 ];
 
 /** Five tabs at the bottom of a phone. A sidebar from 768px up. */
@@ -43,12 +45,9 @@ export function Navigation({ quickAdd }: { quickAdd: ReactNode }) {
   );
 }
 
-function TabLink({ href, label, icon: Icon }: Tab) {
+function TabLink({ href, label, icon: Icon, also = [] }: Tab) {
   const path = usePathname();
-  const active =
-    href === "/"
-      ? path === "/"
-      : path.startsWith(href) || (href === "/more" && UNDER_MORE.some((page) => path.startsWith(page)));
+  const active = href === "/" ? path === "/" : [href, ...also].some((page) => path.startsWith(page));
   return (
     <li>
       <Link
