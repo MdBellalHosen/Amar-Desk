@@ -1,12 +1,16 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getAccess, getSessionStatus, listAuthenticators, requireAal2 } from "@/lib/auth/session";
+import { createClient as createPlainClient } from "@supabase/supabase-js";
+import { logActivity } from "@/features/activity/log";
+import { getAccess, getSessionStatus, listAuthenticators, requireAal2, requireAdmin } from "@/lib/auth/session";
 import { masterKeySchema, recoveryKeySchema } from "@/lib/crypto/wrapped-key-schema";
 import { toLatinDigits } from "@/lib/digits";
 import { isAcceptablePassword } from "@/lib/password-rules";
+import { supabaseEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import { asTheme, THEME_COOKIE } from "@/lib/theme";
 
@@ -70,6 +74,7 @@ export async function verifyLogin(_state: FormState, form: FormData): Promise<Fo
   const supabase = await createClient();
   const { data } = await supabase.from("settings").select("theme").maybeSingle();
   if (data) await rememberTheme(data.theme);
+  await logActivity("login");
   redirect("/");
 }
 
@@ -78,7 +83,9 @@ export async function confirmAuthenticator(_state: FormState, form: FormData): P
   if ((await getAccess()) === "none") redirect("/login");
   const result = await checkCode(form);
   if (result.error) return result;
-  redirect(form.get("purpose") === "backup" ? "/more" : "/setup");
+  if (form.get("purpose") !== "backup") redirect("/setup");
+  await logActivity("authenticator_added");
+  redirect("/settings");
 }
 
 export type Enrollment = { factorId: string; qr: string; secret: string; uri: string };
@@ -101,7 +108,7 @@ export async function startAuthenticator(): Promise<Enrollment | { error: string
   const { data, error } = await supabase.auth.mfa.enroll({
     factorType: "totp",
     issuer: "Amar Desk",
-    friendlyName: verified.length === 0 ? "Main" : "Backup",
+    friendlyName: verified.some((factor) => factor.name === "Main") ? "Backup" : "Main",
   });
   if (error) {
     return {
@@ -171,7 +178,65 @@ export async function saveVaultKeys(input: z.input<typeof onboardingKeys>): Prom
     master_key: keys.data.master,
     recovery_key: keys.data.recovery,
   });
-  return error ? { error: "Save হয়নি। Internet দেখে আবার চাপুন।" } : {};
+  if (error) return { error: "Save হয়নি। Internet দেখে আবার চাপুন।" };
+  await logActivity("setup_finished");
+  return {};
+}
+
+/** Later password changes. The current password is asked again, so an unlocked phone is not enough. */
+export async function changeLoginPassword(input: { current: string; next: string }): Promise<FormState> {
+  await requireAdmin();
+  const { current, next } = input;
+  if (typeof next !== "string" || next.length > 200 || !isAcceptablePassword(next)) {
+    return { error: "আরও শক্ত password দিন।" };
+  }
+
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const env = supabaseEnv()!;
+  // A separate client: checking the password must not touch this session.
+  const checker = createPlainClient(env.url, env.key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const { error: wrong } = await checker.auth.signInWithPassword({
+    email: String(data?.claims.email),
+    password: String(current),
+  });
+  if (wrong) return { error: serviceProblem(wrong) ?? "এখনকার password মেলেনি।" };
+  await checker.auth.signOut({ scope: "local" });
+
+  const { error } = await supabase.auth.updateUser({ password: next, current_password: String(current) });
+  if (error?.code === "same_password") return { error: "নতুন password আগেরটার মতোই। অন্য একটা দিন।" };
+  if (error?.code === "weak_password") return { error: "Supabase এই password দুর্বল বলছে। অন্য একটা দিন।" };
+  if (error) return { error: serviceProblem(error) ?? "Password বদলানো গেল না। আবার চেষ্টা করুন।" };
+  await supabase.auth.signOut({ scope: "others" });
+  await logActivity("login_password_changed");
+  return {};
+}
+
+export async function signOutOthers(): Promise<FormState> {
+  await requireAdmin();
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signOut({ scope: "others" });
+  if (error) return { error: "হয়নি। আবার চেষ্টা করুন।" };
+  await logActivity("others_signed_out");
+  revalidatePath("/settings");
+  return {};
+}
+
+/** One authenticator always stays: without any, the database would give nothing to anyone. */
+export async function removeAuthenticator(input: { id: string }): Promise<FormState> {
+  await requireAdmin();
+  const verified = await listAuthenticators();
+  if (verified.length < 2 || !verified.some((factor) => factor.id === input.id)) {
+    return { error: "শেষ authenticator বাদ দেওয়া যায় না। আগে আরেকটা যোগ করুন।" };
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.auth.mfa.unenroll({ factorId: input.id });
+  if (error) return { error: serviceProblem(error) ?? "বাদ দেওয়া গেল না। আবার চেষ্টা করুন।" };
+  await logActivity("authenticator_removed");
+  revalidatePath("/settings");
+  return {};
 }
 
 export async function signOut() {

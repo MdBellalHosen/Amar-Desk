@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { logActivity } from "@/features/activity/log";
 import { requireAdmin } from "@/lib/auth/session";
 import { masterKeySchema, sealedTextSchema } from "@/lib/crypto/wrapped-key-schema";
 import { type ActionResult, SAVE_FAILED } from "@/lib/query";
@@ -43,6 +44,7 @@ export async function deleteVaultItem(input: { id: string }): Promise<ActionResu
   const supabase = await createClient();
   const { error } = await supabase.from("vault_items").delete().eq("id", z.uuid().parse(input.id));
   if (error) return { error: "মোছা যায়নি। আবার চেষ্টা করুন।" };
+  await logActivity("vault_item_deleted");
   revalidatePath("/vault");
   return {};
 }
@@ -59,6 +61,13 @@ export async function replaceMasterKey(input: z.input<typeof masterKeySchema>): 
     .eq("type", "master")
     .select("id");
   if (error || data.length !== 1) return { error: SAVE_FAILED };
+  await logActivity("master_password_changed");
   revalidatePath("/", "layout");
   return {};
+}
+
+/** The vault opens on the device, so the device has to say so. */
+export async function reportVaultOpened() {
+  await requireAdmin();
+  await logActivity("vault_opened");
 }
