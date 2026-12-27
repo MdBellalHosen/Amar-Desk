@@ -78,11 +78,18 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
             এই মাসে কোনো entry নেই। + button চেপে যোগ করুন।
           </p>
         )}
-        <p className="mt-6 px-4 md:px-0">
-          <Link href="/money/categories" className="inline-flex min-h-11 items-center font-medium text-primary">
-            Category ঠিক করুন
-          </Link>
-        </p>
+        <nav aria-label="Money-র অন্য page" className="mt-6 flex flex-wrap gap-x-6 px-4 md:px-0">
+          {[
+            ["/analytics", "Chart দেখুন"],
+            ["/money/recurring", "Recurring"],
+            ["/money/categories", "Category"],
+            ["/money/import", "CSV থেকে আনুন"],
+          ].map(([href, label]) => (
+            <Link key={href} href={href} className="inline-flex min-h-11 items-center font-medium text-primary">
+              {label}
+            </Link>
+          ))}
+        </nav>
       </section>
     </>
   );

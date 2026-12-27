@@ -39,3 +39,14 @@ export type Transaction = {
 };
 
 export type MoneyChoices = { accounts: Account[]; categories: Category[]; lastAccountId: string | null };
+
+export type Recurring = {
+  id: string;
+  type: "income" | "expense";
+  account_id: string;
+  category_id: string | null;
+  amount_minor: number;
+  note: string | null;
+  repeat_rule: "daily" | "weekly" | "monthly" | "yearly";
+  next_on: string;
+};
