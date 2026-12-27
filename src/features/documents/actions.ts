@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { logActivity } from "@/features/activity/log";
 import { requireAdmin } from "@/lib/auth/session";
 import { sealedTextSchema } from "@/lib/crypto/wrapped-key-schema";
 import { isDate } from "@/lib/dates";
@@ -84,25 +85,42 @@ export async function startUpload(input: UploadInput): Promise<{ url: string; ke
   return { url: upload.signedUrl, key: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY! };
 }
 
+/** A new address for a file that has not arrived yet, such as one from a backup. */
+export async function resumeUpload(input: { id: string }): Promise<{ url: string; key: string } | { error: string }> {
+  await requireAdmin();
+  const supabase = await createClient();
+  const [row] = await rows<{ storage_path: string }>(
+    supabase.from("documents").select("storage_path").eq("id", z.uuid().parse(input.id)).is("uploaded_at", null),
+  );
+  if (!row) return { error: SAVE_FAILED };
+  const { data, error } = await supabase.storage
+    .from(BUCKET)
+    .createSignedUploadUrl(row.storage_path, { upsert: true });
+  if (error) return { error: "Upload শুরু করা গেল না। আবার চেষ্টা করুন।" };
+  return { url: data.signedUrl, key: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY! };
+}
+
 /** The document shows up only after the whole file has really arrived. */
 export async function finishUpload(input: { id: string }): Promise<ActionResult> {
   await requireAdmin();
   const id = z.uuid().parse(input.id);
   const supabase = await createClient();
-  const [row] = await rows<{ storage_path: string; mode: string; size: number }>(
-    supabase.from("documents").select("storage_path,mode,size").eq("id", id).is("uploaded_at", null),
+  const [row] = await rows<{ storage_path: string; mode: string; size: number; restoring: boolean }>(
+    supabase.from("documents").select("storage_path,mode,size,restoring").eq("id", id).is("uploaded_at", null),
   );
   if (!row) return { error: SAVE_FAILED };
 
   const { data: file, error } = await supabase.storage.from(BUCKET).info(row.storage_path);
   const expected = row.size + (row.mode === "locked" ? TAG_BYTES : 0);
   if (error || (file.size !== undefined && file.size !== expected)) {
+    // The backup still has the file, so the document stays and waits for the next try.
+    if (row.restoring) return { error: "কিছু file পৌঁছায়নি। আবার চাপুন, বাকিগুলো থেকে শুরু হবে।" };
     await removeDocuments([{ id, storage_path: row.storage_path }]);
     return { error: "File পুরোটা পৌঁছায়নি। আবার upload করুন।" };
   }
   const { error: saveError } = await supabase
     .from("documents")
-    .update({ uploaded_at: new Date().toISOString() })
+    .update({ uploaded_at: new Date().toISOString(), restoring: false })
     .eq("id", id);
   if (saveError) return { error: SAVE_FAILED };
   revalidatePath("/documents", "layout");
@@ -188,7 +206,21 @@ export async function deleteForever(input: { id: string }): Promise<ActionResult
       .not("deleted_at", "is", null),
   );
   const result = await removeDocuments(found);
+  if (!result.error) await logActivity("document_deleted");
   revalidatePath("/documents", "layout");
+  return result;
+}
+
+/** Gives up on files that a restore could not bring back. Everything else stays. */
+export async function discardWaiting(): Promise<ActionResult> {
+  await requireAdmin();
+  const supabase = await createClient();
+  const result = await removeDocuments(
+    await rows<{ id: string; storage_path: string }>(
+      supabase.from("documents").select("id,storage_path").is("uploaded_at", null).eq("restoring", true),
+    ),
+  );
+  revalidatePath("/backup");
   return result;
 }
 
@@ -203,7 +235,7 @@ export async function purgeDocuments(): Promise<ActionResult> {
       supabase.from("documents").select(columns).lt("deleted_at", trash).limit(100),
     ),
     rows<{ id: string; storage_path: string }>(
-      supabase.from("documents").select(columns).is("uploaded_at", null).lt("created_at", unfinished).limit(100),
+      supabase.from("documents").select(columns).is("uploaded_at", null).eq("restoring", false).lt("created_at", unfinished).limit(100),
     ),
   ]);
   const result = await removeDocuments(found.flat());

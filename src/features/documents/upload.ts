@@ -52,7 +52,12 @@ export async function compressImage(file: Blob): Promise<Blob | null> {
 }
 
 /** The same request as Supabase's own uploadToSignedUrl, but with progress. */
-function send(url: string, key: string, body: Blob, onProgress: (share: number) => void): Promise<boolean> {
+export function sendFile(
+  { url, key }: { url: string; key: string },
+  body: Blob,
+  onProgress: (share: number) => void = () => {},
+  replace = false,
+): Promise<boolean> {
   return new Promise((resolve) => {
     const form = new FormData();
     form.append("cacheControl", "0");
@@ -60,7 +65,7 @@ function send(url: string, key: string, body: Blob, onProgress: (share: number) 
     const request = new XMLHttpRequest();
     request.open("PUT", url);
     request.setRequestHeader("apikey", key);
-    request.setRequestHeader("x-upsert", "false");
+    request.setRequestHeader("x-upsert", String(replace));
     request.upload.onprogress = (event) => event.lengthComputable && onProgress(event.loaded / event.total);
     request.onload = () => resolve(request.status >= 200 && request.status < 300);
     request.onerror = request.onabort = request.ontimeout = () => resolve(false);
@@ -90,7 +95,7 @@ export async function uploadDocument(
   }
   if ("error" in started) return started;
 
-  if (!(await send(started.url, started.key, body, onProgress))) {
+  if (!(await sendFile(started, body, onProgress))) {
     return { error: "Upload মাঝপথে থেমে গেছে। Internet দেখে আবার চাপুন।" };
   }
   const finished = await finishUpload({ id });
