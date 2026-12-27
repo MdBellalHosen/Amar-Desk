@@ -1,0 +1,175 @@
+import type { PGlite } from "@electric-sql/pglite";
+import { beforeAll, describe, expect, it } from "vitest";
+import { createTestDb, OWNER, runAs, STRANGER, type Caller } from "../support/db.mts";
+
+const ownerWith2fa: Caller = { role: "authenticated", sub: OWNER.id, aal: "aal2" };
+
+const blocked: [string, Caller][] = [
+  ["Admin, 2FA ছাড়া (aal1)", { role: "authenticated", sub: OWNER.id, aal: "aal1" }],
+  ["Admin, aal claim ছাড়া", { role: "authenticated", sub: OWNER.id }],
+  ["অন্য user, 2FA সহ", { role: "authenticated", sub: STRANGER.id, aal: "aal2" }],
+  ["login ছাড়া কেউ", { role: "anon" }],
+];
+
+const wrappedKey = (type: string) => ({
+  salt: "A".repeat(24),
+  kdf_params: { kdf: type },
+  wrapped_key: "B".repeat(64),
+  iv: "C".repeat(16),
+});
+
+// One row in every public table. A new table must be added here, or the first test fails.
+const seed: Record<string, string> = {
+  tasks: `insert into public.tasks (user_id, title) values ('${OWNER.id}', 'secret task')`,
+  settings: `insert into public.settings (user_id) values ('${OWNER.id}')`,
+  vault_keys: `insert into public.vault_keys (user_id, type, salt, kdf_params, wrapped_key, iv)
+    values ('${OWNER.id}', 'passkey', '${"A".repeat(24)}', '{}', '${"B".repeat(64)}', '${"C".repeat(16)}')`,
+};
+
+describe("PRD section 10: 2FA ছাড়া কোনো table বা file পড়া যায় না", () => {
+  let db: PGlite;
+  let tables: string[];
+
+  beforeAll(async () => {
+    db = await createTestDb();
+    tables = (
+      await db.query<{ name: string }>(
+        "select tablename as name from pg_tables where schemaname = 'public' order by 1",
+      )
+    ).rows.map((row) => row.name);
+    for (const sql of Object.values(seed)) await db.exec(sql);
+    await db.query("insert into storage.objects (bucket_id, name) values ('documents', $1)", [
+      `${OWNER.id}/nid.pdf`,
+    ]);
+  });
+
+  it("প্রতিটি public table এই test-এ আছে", () => {
+    expect(tables).toEqual(Object.keys(seed).sort());
+  });
+
+  it("প্রতিটি public table-এ RLS চালু", async () => {
+    const { rows } = await db.query(
+      `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relkind in ('r', 'p') and not c.relrowsecurity`,
+    );
+    expect(rows).toEqual([]);
+  });
+
+  it("Admin 2FA সহ সব table ও file পড়তে পারে", async () => {
+    for (const table of tables) {
+      const { rows } = await runAs(db, ownerWith2fa, (tx) => tx.query(`select * from public.${table}`));
+      expect(rows, table).toHaveLength(1);
+    }
+    const files = await runAs(db, ownerWith2fa, (tx) => tx.query("select * from storage.objects"));
+    expect(files.rows).toHaveLength(1);
+  });
+
+  describe.each(blocked)("%s", (_label, caller) => {
+    it("কোনো table পড়তে, বদলাতে বা মুছতে পারে না", async () => {
+      for (const table of tables) {
+        for (const sql of [
+          `select * from public.${table}`,
+          `update public.${table} set user_id = user_id returning *`,
+          `delete from public.${table} returning *`,
+        ]) {
+          const seen = await runAs(db, caller, (tx) => tx.query(sql)).then(
+            (result) => result.rows,
+            (error) => {
+              expect(String(error)).toMatch(/permission denied/);
+              return [];
+            },
+          );
+          expect(seen, sql).toEqual([]);
+        }
+      }
+    });
+
+    it("নতুন row লিখতে পারে না", async () => {
+      await expect(
+        runAs(db, caller, (tx) =>
+          tx.query("insert into public.tasks (user_id, title) values ($1, 'x')", [caller.sub ?? OWNER.id]),
+        ),
+      ).rejects.toThrow(/row-level security|permission denied/);
+    });
+
+    it("কোনো file দেখতে বা রাখতে পারে না", async () => {
+      const files = await runAs(db, caller, (tx) => tx.query("select * from storage.objects"));
+      expect(files.rows).toEqual([]);
+      await expect(
+        runAs(db, caller, (tx) =>
+          tx.query("insert into storage.objects (bucket_id, name) values ('documents', $1)", [
+            `${caller.sub ?? OWNER.id}/x.pdf`,
+          ]),
+        ),
+      ).rejects.toThrow(/row-level security/);
+    });
+
+    it("setup শেষ করতে পারে না", async () => {
+      await expect(
+        runAs(db, caller, (tx) =>
+          tx.query("select public.finish_onboarding($1, $2)", [wrappedKey("m"), wrappedKey("r")]),
+        ),
+      ).rejects.toThrow(/not allowed|permission denied/);
+    });
+  });
+
+  it("Admin অন্য কারও নামে row লিখতে পারে না", async () => {
+    await expect(
+      runAs(db, ownerWith2fa, (tx) =>
+        tx.query("insert into public.tasks (user_id, title) values ($1, 'x')", [STRANGER.id]),
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  it("app_owner table API থেকে পড়া যায় না, আর দ্বিতীয় Admin বসানো যায় না", async () => {
+    await expect(
+      runAs(db, ownerWith2fa, (tx) => tx.query("select * from private.app_owner")),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      db.query("insert into private.app_owner (user_id) values ($1)", [STRANGER.id]),
+    ).rejects.toThrow(/duplicate key/);
+  });
+});
+
+describe("finish_onboarding", () => {
+  const finish = (db: PGlite) =>
+    runAs(db, ownerWith2fa, (tx) =>
+      tx.query("select public.finish_onboarding($1, $2)", [wrappedKey("m"), wrappedKey("r")]),
+    );
+  const status = async (db: PGlite) =>
+    (await runAs(db, ownerWith2fa, (tx) => tx.query("select * from public.session_status()"))).rows[0];
+
+  it("password বদলের পরেই শেষ হয়, আর পুরনো vault key কখনো বদলায় না", async () => {
+    const db = await createTestDb();
+    expect(await status(db)).toEqual({ is_owner: true, password_changed: false, onboarding_done: false });
+    await expect(finish(db)).rejects.toThrow(/password step/);
+
+    await runAs(db, ownerWith2fa, (tx) =>
+      tx.query("insert into public.settings (password_changed_at) values (now())"),
+    );
+    await finish(db);
+    expect(await status(db)).toEqual({ is_owner: true, password_changed: true, onboarding_done: true });
+    await expect(finish(db)).rejects.toThrow(/already finished/);
+
+    // Even if the flag is reset by hand, the existing keys stay.
+    await db.exec("update public.settings set onboarding_done = false");
+    await expect(finish(db)).rejects.toThrow(/already finished/);
+    const { rows } = await db.query("select type from public.vault_keys order by type");
+    expect(rows).toEqual([{ type: "master" }, { type: "recovery" }]);
+  });
+
+  it("একটা key ভুল হলে কিছুই save হয় না", async () => {
+    const db = await createTestDb();
+    await db.query("insert into public.settings (user_id, password_changed_at) values ($1, now())", [OWNER.id]);
+    await expect(
+      runAs(db, ownerWith2fa, (tx) =>
+        tx.query("select public.finish_onboarding($1, $2)", [
+          wrappedKey("m"),
+          { ...wrappedKey("r"), wrapped_key: "short" },
+        ]),
+      ),
+    ).rejects.toThrow(/check constraint/);
+    expect((await db.query("select 1 from public.vault_keys")).rows).toEqual([]);
+    expect(await status(db)).toMatchObject({ onboarding_done: false });
+  });
+});
