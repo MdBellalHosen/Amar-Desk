@@ -19,7 +19,15 @@ const wrappedKey = (type: string) => ({
 });
 
 // One row in every public table. A new table must be added here, or the first test fails.
+const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const seed: Record<string, string> = {
+  accounts: `insert into public.accounts (id, user_id, name, type) values ('${id(1)}', '${OWNER.id}', 'Cash', 'cash')`,
+  categories: `insert into public.categories (user_id, name, kind) values ('${OWNER.id}', 'Food', 'expense')`,
+  transactions: `insert into public.transactions (user_id, account_id, type, amount_minor, occurred_on)
+    values ('${OWNER.id}', '${id(1)}', 'expense', 5000, '2026-12-28')`,
+  attendance_places: `insert into public.attendance_places (id, user_id, name) values ('${id(2)}', '${OWNER.id}', 'CSE400')`,
+  attendance_records: `insert into public.attendance_records (user_id, place_id, date, status)
+    values ('${OWNER.id}', '${id(2)}', '2026-12-28', 'present')`,
   tasks: `insert into public.tasks (user_id, title) values ('${OWNER.id}', 'secret task')`,
   settings: `insert into public.settings (user_id) values ('${OWNER.id}')`,
   vault_keys: `insert into public.vault_keys (user_id, type, salt, kdf_params, wrapped_key, iv)
@@ -51,6 +59,17 @@ describe("PRD section 10: 2FA ছাড়া কোনো table বা file প
     const { rows } = await db.query(
       `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind in ('r', 'p') and not c.relrowsecurity`,
+    );
+    expect(rows).toEqual([]);
+  });
+
+  it("কোনো view বা function RLS এড়িয়ে যায় না, আর login ছাড়া কোনো function চলে না", async () => {
+    const { rows } = await db.query(
+      `select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public' and (p.prosecdef or has_function_privilege('anon', p.oid, 'execute'))
+       union all
+       select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relkind in ('v', 'm')`,
     );
     expect(rows).toEqual([]);
   });
