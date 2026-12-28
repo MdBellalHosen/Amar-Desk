@@ -10,17 +10,19 @@ const script = fileURLToPath(new URL("../../scripts/make-keys.mjs", import.meta.
 const example = fileURLToPath(new URL("../../.env.example", import.meta.url));
 
 /** `docker`: what "npx supabase status -o env" would print. Left out: Supabase is not running. */
-function run(env: string | null, typed: string, docker = "") {
+function run(env: string | null, typed: string, docker = "", online?: string) {
   const cwd = mkdtempSync(join(tmpdir(), "keys-"));
   copyFileSync(example, join(cwd, ".env.example"));
   if (env !== null) writeFileSync(join(cwd, ".env.local"), env);
+  if (online) writeFileSync(join(cwd, ".env.online"), online);
+  const target = online === undefined ? ".env.local" : ".env.online";
   mkdirSync(join(cwd, "bin"));
   writeFileSync(join(cwd, "bin/npx"), `#!/bin/sh\ncat <<'END'\n${docker}\nEND\n`);
   chmodSync(join(cwd, "bin/npx"), 0o755);
   const go = (input: string) => {
     const PATH = `${join(cwd, "bin")}:${process.env.PATH}`;
-    const { stdout, status } = spawnSync(process.execPath, [script], { cwd, input, encoding: "utf8", env: { ...process.env, PATH } });
-    const file = readFileSync(join(cwd, ".env.local"), "utf8");
+    const { stdout, status } = spawnSync(process.execPath, [script, ...(online === undefined ? [] : ["--online"])], { cwd, input, encoding: "utf8", env: { ...process.env, PATH } });
+    const file = readFileSync(join(cwd, target), "utf8");
     const value = (name: string) => new RegExp(`^${name}=(.*?)\\r?$`, "m").exec(file)?.[1];
     return { stdout, status, file, value };
   };
@@ -71,5 +73,27 @@ it("npm run keys: আসল project-এর ঠিকানায় Docker-এ�
   const { first } = run("NEXT_PUBLIC_SUPABASE_URL=https://abc.supabase.co\n", "me@mail.test\n", DOCKER);
   expect(first.status).toBe(1);
   expect(first.file).not.toContain("local-1");
-  expect(first.stdout).toMatch(/Settings → API Keys থেকে Publishable key/);
+  expect(first.stdout).toMatch(/Settings → API Keys থেকে URL ও Publishable key/);
+});
+
+it("npm run keys:online: আলাদা file, Docker-এর কিছুই নেয় না, Groq key আর email নেয়", () => {
+  const local = "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321\nSUPABASE_SECRET_KEY=sb_secret_local-1\nGROQ_API_KEY=mine\nCRON_SECRET=local-cron-secret-1234\nVAPID_SUBJECT=mailto:me@mail.test\n";
+  const { first } = run(local, "", DOCKER, "");
+  expect(first.status).toBe(1); // the three values from the Supabase dashboard are still to come
+  expect(first.file).not.toMatch(/local-1|127\.0\.0\.1|local-cron/);
+  expect(first.value("GROQ_API_KEY")).toBe("mine");
+  expect(first.value("VAPID_SUBJECT")).toBe("mailto:me@mail.test");
+  expect(first.value("CRON_SECRET")).toHaveLength(64);
+  expect(first.stdout).toMatch(/✗ SUPABASE_SECRET_KEY: .*\.env\.online/);
+  expect(first.stdout).not.toContain("mine");
+});
+
+it("npm run keys:online: ভুল করে বসানো Docker-এর ঠিকানা তুলে দেয়, আসলটা রাখে", () => {
+  const wrong = "NEXT_PUBLIC_SUPABASE_URL=http://localhost:54321\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_local-1\nSUPABASE_SECRET_KEY=sb_secret_local-1\n";
+  expect(run(null, "me@mail.test\n", DOCKER, wrong).first.file).not.toMatch(/local-1|localhost/);
+  const right = wrong.replace("http://localhost:54321", "https://abc.supabase.co").replaceAll("local-1", "real");
+  const { first } = run(null, "me@mail.test\n", DOCKER, right);
+  expect(first.status).toBe(0);
+  expect(first.value("SUPABASE_SECRET_KEY")).toBe("sb_secret_real");
+  expect(first.stdout).toContain("npm run check:online");
 });
