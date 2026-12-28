@@ -45,7 +45,7 @@ const getDevices = (supabase: SupabaseClient) =>
 
 type Due = {
   id: string;
-  source_type: "task" | "bill" | "loan" | "expiry" | "document";
+  source_type: "task" | "bill" | "loan" | "expiry" | "document" | "birthday";
   /** Null for a locked document: the database does not know its name either. */
   title: string | null;
   due_on: string;
@@ -59,6 +59,8 @@ export function reminderText({ source_type, title, due_on }: Omit<Due, "id">, to
       return { title: `Bill: ${title}`, body: `${dueText(due_on, today)}।`, url: "/bills" };
     case "loan":
       return { title: `দেনা-পাওনা: ${title}`, body: `${dueText(due_on, today)}।`, url: "/loans" };
+    case "birthday":
+      return { title: `জন্মদিন: ${title}`, body: due_on === today ? "আজ শুভেচ্ছা জানাতে ভুলবেন না।" : "গতকাল ছিল।", url: "/contacts" };
     case "expiry":
     case "document":
       return { title: `মেয়াদ: ${title ?? "একটা locked document"}`, body: `${expiryText(due_on, today)}।`, url: "/expiry" };

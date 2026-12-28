@@ -8,11 +8,16 @@ import { getBills } from "@/features/bills/queries";
 import { backupIsDue } from "@/features/backup/queries";
 import { getBudgets } from "@/features/budget/queries";
 import { budgetText, budgetTone } from "@/features/budget/types";
+import { ContactList } from "@/features/contacts/contact-list";
+import { getContacts } from "@/features/contacts/queries";
+import { nextBirthday } from "@/features/contacts/types";
 import { DashboardCards } from "@/features/dashboard/cards";
 import { cardOrder } from "@/features/dashboard/order";
 import { getExpiringDocuments } from "@/features/documents/queries";
 import { ExpiryList } from "@/features/expiry/expiry-list";
 import { getExpiries } from "@/features/expiry/queries";
+import { TodayHabits } from "@/features/habits/habit-list";
+import { getHabitDays, getHabits } from "@/features/habits/queries";
 import { LoanList } from "@/features/loans/loan-list";
 import { getLoans } from "@/features/loans/queries";
 import { Amount } from "@/features/money/amount";
@@ -49,6 +54,9 @@ export default async function HomePage() {
     budgets,
     expiries,
     documents,
+    allHabits,
+    habitDays,
+    contacts,
   ] = await Promise.all([
     getSettings(),
     getAccounts(),
@@ -65,6 +73,9 @@ export default async function HomePage() {
     getBudgets(monthOf(today)),
     getExpiries(today, weekEnd),
     getExpiringDocuments(today, weekEnd),
+    getHabits(),
+    getHabitDays(addDays(today, -6), today),
+    getContacts(),
   ]);
 
   const total = accounts.reduce((sum, account) => sum + account.balance_minor, 0);
@@ -74,7 +85,11 @@ export default async function HomePage() {
   const billsDue = bills.filter((bill) => bill.next_due_on <= weekEnd);
   const loansDue = loans.filter((loan) => loan.left_minor > 0 && loan.due_on !== null && loan.due_on <= weekEnd);
   const expiring = expiries.length + documents.length > 0;
-  const quiet = upcoming.length + billsDue.length + loansDue.length === 0 && !expiring;
+  const birthdays = contacts
+    .filter((contact) => (nextBirthday(contact, today) ?? "9999") <= weekEnd)
+    .sort((a, b) => nextBirthday(a, today)!.localeCompare(nextBirthday(b, today)!));
+  const quiet = upcoming.length + billsDue.length + loansDue.length + birthdays.length === 0 && !expiring;
+  const habits = allHabits.filter((habit) => !habit.archived_at);
   const budgetsNearEnd = budgets.filter((budget) => budgetTone(budget) !== "ok");
 
   const cards = {
@@ -151,12 +166,19 @@ export default async function HomePage() {
         )}
       </section>
     ),
+    habits: habits.length > 0 && (
+      <section aria-labelledby="habits">
+        <CardHeading id="habits" title="আজকের habit" href="/habits" className="px-4 md:px-0" />
+        <TodayHabits habits={habits} days={habitDays} today={today} />
+      </section>
+    ),
     upcoming: (
       <section aria-labelledby="upcoming">
         <CardHeading id="upcoming" title="আগামী ৭ দিন" href="/calendar" className="px-4 md:px-0" />
         <div className="[&>.khata+.khata]:border-t-0">
           {billsDue.length > 0 && <BillList bills={billsDue} choices={choices} today={today} />}
           {loansDue.length > 0 && <LoanList loans={loansDue} choices={choices} today={today} />}
+          {birthdays.length > 0 && <ContactList contacts={birthdays} today={today} />}
           {expiring && <ExpiryList expiries={expiries} documents={documents} today={today} />}
           {upcoming.length > 0 && <TaskList tasks={upcoming.slice(0, TASKS_SHOWN)} projects={projects} today={today} />}
         </div>

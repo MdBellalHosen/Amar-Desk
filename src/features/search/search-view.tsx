@@ -1,18 +1,24 @@
 "use client";
 
 import {
+  Bookmark,
   CalendarCheck,
   CalendarClock,
   ChevronRight,
   FileText,
+  GraduationCap,
   HandCoins,
   KeyRound,
   ListChecks,
   Lock,
   type LucideIcon,
+  NotebookPen,
   ReceiptText,
+  Repeat,
   SquareKanban,
   StickyNote,
+  Target,
+  UserRound,
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
@@ -25,14 +31,14 @@ import { isIncoming, type TransactionType, TYPE_NAMES } from "@/features/money/t
 import type { VaultKeys } from "@/features/vault/types";
 import { UnlockForm } from "@/features/vault/unlock-form";
 import { useVault } from "@/features/vault/vault-provider";
-import { openDocumentMeta, openItem } from "@/lib/crypto/records";
+import { openDocumentMeta, openItem, openJournal } from "@/lib/crypto/records";
 import { friendlyDate, monthOf } from "@/lib/dates";
 import { plainPreview } from "@/lib/markdown";
 import { formatTaka } from "@/lib/money";
 import { matches, searchable } from "@/lib/tags";
 import { getLockedRows, searchEverything, type SearchHit } from "./actions";
 
-type Result = { key: string; icon: LucideIcon; title: string; detail: string; href: string };
+type Result = { key: string; icon: LucideIcon; title: string; detail: string; href: string; /** Opens in a new tab. */ outside?: boolean };
 type Group = { name: string; results: Result[] };
 
 const KINDS: Record<SearchHit["kind"], { name: string; icon: LucideIcon }> = {
@@ -42,6 +48,11 @@ const KINDS: Record<SearchHit["kind"], { name: string; icon: LucideIcon }> = {
   loan: { name: "দেনা-পাওনা", icon: HandCoins },
   project: { name: "Projects", icon: SquareKanban },
   expiry: { name: "মেয়াদ", icon: CalendarClock },
+  goal: { name: "Goals", icon: Target },
+  habit: { name: "Habits", icon: Repeat },
+  contact: { name: "Contacts", icon: UserRound },
+  bookmark: { name: "Bookmarks", icon: Bookmark },
+  course: { name: "Learning", icon: GraduationCap },
   note: { name: "Notes", icon: StickyNote },
   document: { name: "Documents", icon: FileText },
   place: { name: "Attendance", icon: CalendarCheck },
@@ -84,6 +95,16 @@ function toResult(hit: SearchHit, today: string): Result {
       return { ...base, title: hit.title, detail: hit.detail ?? "", href: `/projects/${hit.id}` };
     case "expiry":
       return { ...base, title: hit.title, detail: `মেয়াদ ${date}`, href: "/expiry" };
+    case "goal":
+      return { ...base, title: hit.title, detail: date ? `শেষ তারিখ ${date}` : "", href: "/goals" };
+    case "habit":
+      return { ...base, title: hit.title, detail: "", href: "/habits" };
+    case "contact":
+      return { ...base, title: hit.title, detail: hit.detail ?? "", href: "/contacts" };
+    case "bookmark":
+      return { ...base, title: hit.title, detail: hit.detail ?? "", href: hit.detail!, outside: true };
+    case "course":
+      return { ...base, title: hit.title, detail: hit.detail ?? "", href: "/learning" };
     case "place":
       return { ...base, title: hit.title, detail: "", href: `/attendance/${hit.id}` };
   }
@@ -91,15 +112,15 @@ function toResult(hit: SearchHit, today: string): Result {
 
 type LockedEntry = { text: string; result: Result };
 
-/** Vault items and locked documents, opened in memory while the vault is open, and dropped with it. */
-function useLockedEntries(): LockedEntry[] | undefined {
+/** Vault items, locked documents and the journal, opened in memory while the vault is open, and dropped with it. */
+function useLockedEntries(today: string): LockedEntry[] | undefined {
   const { key } = useVault();
   const [opened, setOpened] = useState<{ key: CryptoKey; entries: LockedEntry[] }>();
   useEffect(() => {
     if (!key) return;
     let current = true;
     void (async () => {
-      const { items, documents } = await getLockedRows();
+      const { items, documents, journal } = await getLockedRows();
       const entries = await Promise.all([
         ...items.map(async ({ id, version, ...sealed }) => {
           const item = await openItem(key, id, version, sealed);
@@ -115,6 +136,11 @@ function useLockedEntries(): LockedEntry[] | undefined {
             result: { key: row.id, icon: Lock, title: meta.title, detail: "Locked document", href: `/documents/${row.id}` },
           };
         }).map((entry) => entry.catch(() => null)),
+        ...journal.map(async (row) => {
+          const text = await openJournal(key, row.id, row.version, row.entry_date, row);
+          const result = { key: row.id, icon: NotebookPen, title: friendlyDate(row.entry_date, today), detail: text.slice(0, 200), href: `/journal/${row.entry_date}` };
+          return { text: searchable(text), result };
+        }).map((entry) => entry.catch(() => null)),
       ]);
       if (current) setOpened({ key, entries: entries.filter((entry) => entry !== null) });
     })().catch(() => {});
@@ -122,7 +148,7 @@ function useLockedEntries(): LockedEntry[] | undefined {
       current = false;
       setOpened(undefined);
     };
-  }, [key]);
+  }, [key, today]);
   return key && opened?.key === key ? opened.entries : undefined;
 }
 
@@ -131,7 +157,7 @@ export function SearchView({ keys, today }: { keys: VaultKeys; today: string }) 
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<{ query: string; hits: SearchHit[]; failed?: boolean }>({ query: "", hits: [] });
   const [unlocking, setUnlocking] = useState(false);
-  const locked = useLockedEntries();
+  const locked = useLockedEntries(today);
   const text = query.trim();
 
   useEffect(() => {
@@ -189,10 +215,10 @@ export function SearchView({ keys, today }: { keys: VaultKeys; today: string }) 
           <section key={group.name} aria-label={group.name} className="mb-6">
             <h2 className="mb-1.5 px-4 font-medium text-muted-foreground md:px-0">{group.name}</h2>
             <ul className="khata">
-              {group.results.map(({ key, icon: Icon, title, detail, href }) => (
+              {group.results.map(({ key, icon: Icon, title, detail, href, outside }) => (
                 <li key={key}>
                   <Icon aria-hidden className="size-5 text-primary" />
-                  <Link href={href} className="flex items-center gap-3">
+                  <Link href={href} {...(outside ? { target: "_blank", rel: "noreferrer" } : {})} className="flex items-center gap-3">
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{title}</span>
                       {detail && <span className="block truncate text-sm text-muted-foreground">{detail}</span>}

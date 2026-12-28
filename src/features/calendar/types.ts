@@ -1,4 +1,4 @@
-export type EventKind = "class" | "task" | "bill" | "loan" | "expiry" | "document";
+export type EventKind = "class" | "task" | "bill" | "loan" | "expiry" | "document" | "birthday" | "goal";
 
 export type CalendarEvent = {
   kind: EventKind;
@@ -11,7 +11,7 @@ export type CalendarEvent = {
   done: boolean;
 };
 
-const ORDER: EventKind[] = ["class", "task", "bill", "loan", "expiry", "document"];
+const ORDER: EventKind[] = ["birthday", "class", "task", "bill", "loan", "expiry", "document", "goal"];
 
 /** Things with a time first, by the clock. Then by kind. */
 export const inOrder = (a: CalendarEvent, b: CalendarEvent) =>

@@ -31,6 +31,12 @@ const AFTER: Tab[] = [
       "/backup",
       "/settings",
       "/search",
+      "/goals",
+      "/habits",
+      "/journal",
+      "/contacts",
+      "/bookmarks",
+      "/learning",
     ],
   },
 ];

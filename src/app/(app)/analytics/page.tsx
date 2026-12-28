@@ -8,6 +8,8 @@ import { monthRange, PERIODS, readPeriod, toSlices } from "@/features/analytics/
 import { getAttendanceByMonth, getMoneyAnalytics } from "@/features/analytics/queries";
 import { getPlaces } from "@/features/attendance/queries";
 import { getBudgets } from "@/features/budget/queries";
+import { getHabitDays, getHabits } from "@/features/habits/queries";
+import { heatmapStart } from "@/features/habits/types";
 import { getAccounts, getCategories } from "@/features/money/queries";
 import { getSettings } from "@/features/settings/queries";
 import { requireAdmin } from "@/lib/auth/session";
@@ -26,13 +28,15 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsPageProps
   const custom = params.period === "custom";
   const months = monthRange(period);
 
-  const [money, accounts, categories, allPlaces, settings, budgets] = await Promise.all([
+  const [money, accounts, categories, allPlaces, settings, budgets, habits, habitDays] = await Promise.all([
     getMoneyAnalytics(period, months),
     getAccounts(),
     getCategories(),
     getPlaces(),
     getSettings(),
     getBudgets(monthOf(today)),
+    getHabits(),
+    getHabitDays(heatmapStart(today), today),
   ]);
   const places = await Promise.all(
     allPlaces
@@ -49,7 +53,7 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsPageProps
   );
   const names = new Map(categories.map((category) => [category.id, category.name]));
 
-  if (accounts.length === 0 && places.length === 0) {
+  if (accounts.length === 0 && places.length === 0 && habits.length === 0) {
     return (
       <PageTitle title="Analytics" back="/money">
         Account বা class যোগ করে কয়েকটা entry দিলে এখানে chart আসবে।
@@ -102,6 +106,8 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsPageProps
         slices={toSlices(money.spending, (id) => (id ? (names.get(id) ?? "অজানা") : "Category ছাড়া"))}
         places={places}
         budgets={budgets}
+        habits={habits.filter((habit) => !habit.archived_at)}
+        habitDays={habitDays}
       />
     </>
   );

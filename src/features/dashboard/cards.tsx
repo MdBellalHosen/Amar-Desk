@@ -10,6 +10,7 @@ const NAMES: Record<CardKey, string> = {
   money: "Balance",
   attendance: "আজকের attendance",
   tasks: "আজকের কাজ",
+  habits: "আজকের habit",
   upcoming: "আগামী ৭ দিন",
 };
 
@@ -63,9 +64,7 @@ export function DashboardCards({ order: saved, cards }: { order: CardKey[]; card
   return (
     <>
       <div className="space-y-9">
-        {order.map((key) => (
-          <Fragment key={key}>{cards[key]}</Fragment>
-        ))}
+        {order.map((key) => cards[key] && <Fragment key={key}>{cards[key]}</Fragment>)}
       </div>
       <div className="mt-9 px-4 md:px-0">
         <Button variant="ghost" size="sm" className="-ml-4 text-muted-foreground" onClick={() => setSorting(true)}>
