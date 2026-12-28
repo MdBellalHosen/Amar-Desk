@@ -56,6 +56,14 @@ async function fill() {
   const project = await newId("insert into public.projects (name, live_url) values ('Amar Desk', 'https://example.com')");
   await run("insert into public.tasks (title, project_id, started_at) values ('Board', $1, now())", [project]);
   await run("insert into public.expiries (title, kind, expires_on) values ('ollyex.com', 'domain', '2027-05-01')");
+  await run("insert into public.goals (title, kind, target, current, due_on) values ('Laptop', 'money', 8000000, 1500000, '2027-06-30')");
+  const habit = await newId("insert into public.habits (name, frequency) values ('হাঁটা', 'daily')");
+  await run("insert into public.habit_logs (habit_id, date) values ($1, '2026-12-01')", [habit]);
+  await run("insert into public.journal_entries (id, entry_date, ciphertext, iv) values (gen_random_uuid(), '2026-12-01', $1, $2)", ["J".repeat(24), "C".repeat(16)]);
+  await run("insert into public.contacts (name, phone, birth_month, birth_day) values ('Karim', '01700000000', 2, 29)");
+  await run("insert into public.bookmarks (url, title, tags) values ('https://example.com/a', 'একটা লেখা', '{postgres}')");
+  const course = await newId("insert into public.courses (title, lessons_total) values ('Statistics', 20)");
+  await run("select public.log_study($1, 45, 2, '2026-12-01')", [course]);
   return { cash, bkash, food, place, file };
 }
 
@@ -129,7 +137,7 @@ describe("Backup ও restore (M23)", () => {
     await fill();
     const data = await exported(run);
     for (const row of data.tasks) for (const column of ["priority", "project_id", "started_at"]) delete row[column];
-    for (const table of ["budgets", "loans", "loan_payments", "projects", "expiries"]) delete data[table];
+    for (const table of ["budgets", "loans", "loan_payments", "projects", "expiries", "goals", "habits", "habit_logs", "journal_entries", "contacts", "bookmarks", "courses", "study_logs"]) delete data[table];
     data.documents = [];
     const fresh = await createTestDb();
     await finishSetup(fresh, "Z");
@@ -204,6 +212,11 @@ describe("Search (M22)", () => {
     expect(await found("rahim")).toEqual(["loan", "transaction", "transaction"]);
     expect(await found("ollyex")).toEqual(["expiry"]);
     expect(await found("amar desk")).toEqual(["project"]);
+    expect(await found("laptop")).toEqual(["goal"]);
+    expect(await found("হাঁটা")).toEqual(["habit"]);
+    expect(await found("0170")).toEqual(["contact"]);
+    expect(await found("postgres")).toEqual(["bookmark"]);
+    expect(await found("statistics")).toEqual(["course"]);
     expect(await found("bill")).toEqual(["task", "task"]);
     expect(await found("capstone বাজার")).toEqual([]);
     expect(await found("   ")).toEqual([]);

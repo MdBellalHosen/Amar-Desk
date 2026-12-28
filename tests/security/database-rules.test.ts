@@ -43,6 +43,16 @@ const seed: Record<string, string> = {
     values ('${OWNER.id}', '${id(8)}', 100, '2026-12-28')`,
   projects: `insert into public.projects (user_id, name) values ('${OWNER.id}', 'x')`,
   expiries: `insert into public.expiries (user_id, title, kind, expires_on) values ('${OWNER.id}', 'x', 'domain', '2099-01-01')`,
+  goals: `insert into public.goals (user_id, title, kind, target) values ('${OWNER.id}', 'x', 'money', 100)`,
+  habits: `insert into public.habits (id, user_id, name, frequency) values ('${id(9)}', '${OWNER.id}', 'x', 'daily')`,
+  habit_logs: `insert into public.habit_logs (user_id, habit_id, date) values ('${OWNER.id}', '${id(9)}', '2026-12-28')`,
+  journal_entries: `insert into public.journal_entries (id, user_id, entry_date, ciphertext, iv)
+    values ('${id(5)}', '${OWNER.id}', '2026-12-28', '${"A".repeat(24)}', '${"C".repeat(16)}')`,
+  contacts: `insert into public.contacts (user_id, name) values ('${OWNER.id}', 'x')`,
+  bookmarks: `insert into public.bookmarks (user_id, url, title) values ('${OWNER.id}', 'https://example.com', 'x')`,
+  courses: `insert into public.courses (id, user_id, title) values ('${id(0)}', '${OWNER.id}', 'x')`,
+  study_logs: `insert into public.study_logs (user_id, course_id, studied_on, minutes)
+    values ('${OWNER.id}', '${id(0)}', '2026-12-28', 30)`,
   reminders: `insert into public.reminders (user_id, source_type, remind_at) values ('${OWNER.id}', 'daily', now())`,
   push_subscriptions: `insert into public.push_subscriptions (user_id, endpoint, p256dh, auth)
     values ('${OWNER.id}', 'https://web.push.apple.com/x', '${"A".repeat(87)}', '${"A".repeat(22)}')`,
