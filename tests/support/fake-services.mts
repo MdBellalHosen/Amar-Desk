@@ -49,6 +49,12 @@ createServer(async (request, response) => {
     return void response.writeHead(pushStatus).end();
   }
 
+  // A web page, for the title of a bookmark.
+  if (path.startsWith("/article/")) {
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    return void response.end("<!doctype html><html><head><title>PostgreSQL &amp; RLS সহজ ভাষায়</title></head><body></body></html>");
+  }
+
   if (path !== "/openai/v1/chat/completions") return json({ error: "not found" }, 404);
   asked.push({ authorization: request.headers.authorization, body: JSON.parse(raw.toString()) });
   const reply = script.shift() ?? { text: "ঠিক আছে।" };

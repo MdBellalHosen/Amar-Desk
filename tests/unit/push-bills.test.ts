@@ -99,6 +99,8 @@ it("Reminder-এর কথা: locked document-এর নাম থাকে ন
   expect(say("bill", "Internet", "2026-12-29")).toBe("Bill: Internet | কাল শেষ দিন। | /bills");
   expect(say("loan", "Rahim", "2026-12-28")).toBe("দেনা-পাওনা: Rahim | আজ শেষ দিন। | /loans");
   expect(say("expiry", "ollyex.com", "2027-01-27")).toBe("মেয়াদ: ollyex.com | ৩০ দিন বাকি। | /expiry");
+  expect(say("birthday", "Rahim", "2026-12-28")).toBe("জন্মদিন: Rahim | আজ শুভেচ্ছা জানাতে ভুলবেন না। | /contacts");
+  expect(say("birthday", "Rahim", "2026-12-27")).toBe("জন্মদিন: Rahim | গতকাল ছিল। | /contacts");
   expect(say("document", null, "2027-01-04")).toBe("মেয়াদ: একটা locked document | ৭ দিন বাকি। | /expiry");
 });
 
