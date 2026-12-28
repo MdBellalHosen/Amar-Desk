@@ -24,7 +24,22 @@ export type TransactionType =
   | "transfer_in"
   | "transfer_out"
   | "adjustment_in"
-  | "adjustment_out";
+  | "adjustment_out"
+  | "loan_in"
+  | "loan_out";
+
+/** What to call an entry that has no category of its own. */
+export const TYPE_NAMES: Record<TransactionType, string> = {
+  income: "আয়",
+  expense: "ব্যয়",
+  transfer_in: "Transfer",
+  transfer_out: "Transfer",
+  adjustment_in: "Balance মেলানো",
+  adjustment_out: "Balance মেলানো",
+  loan_in: "দেনা-পাওনায় পেলাম",
+  loan_out: "দেনা-পাওনায় দিলাম",
+};
+export const isIncoming = (type: TransactionType) => type === "income" || type.endsWith("_in");
 
 export type Transaction = {
   id: string;

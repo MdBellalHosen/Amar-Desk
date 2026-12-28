@@ -2,8 +2,10 @@ import { createECDH, randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { generateVAPIDKeys } from "web-push";
-import { dailyText, isCron } from "@/app/api/cron/shared";
+import { dailyText, isCron, reminderText } from "@/app/api/cron/shared";
 import { dueText } from "@/features/bills/types";
+import { budgetText, budgetTone } from "@/features/budget/types";
+import { expiryText } from "@/features/expiry/types";
 import { withoutLinks, parseMarkdown } from "@/lib/markdown";
 import { isPushService } from "@/lib/push/hosts";
 import { sendPush } from "@/lib/push/send";
@@ -86,6 +88,38 @@ describe("Notification", () => {
   it("সকালের কথা ছোট, যা নেই তা বলে না", () => {
     expect(dailyText({ tasks_today: 3, tasks_late: 0, bills_today: 1, bills_late: 0 })).toBe("৩টা কাজ আজ, ১টা bill-এর আজ শেষ দিন।");
   });
+});
+
+it("Reminder-এর কথা: locked document-এর নাম থাকে না", () => {
+  const say = (source_type: Parameters<typeof reminderText>[0]["source_type"], title: string | null, due_on: string) => {
+    const { title: head, body, url } = reminderText({ source_type, title, due_on }, "2026-12-28");
+    return `${head} | ${body} | ${url}`;
+  };
+  expect(say("task", "Call", "2026-12-28")).toBe("Call | এখন সময় হয়েছে। | /tasks");
+  expect(say("bill", "Internet", "2026-12-29")).toBe("Bill: Internet | কাল শেষ দিন। | /bills");
+  expect(say("loan", "Rahim", "2026-12-28")).toBe("দেনা-পাওনা: Rahim | আজ শেষ দিন। | /loans");
+  expect(say("expiry", "ollyex.com", "2027-01-27")).toBe("মেয়াদ: ollyex.com | ৩০ দিন বাকি। | /expiry");
+  expect(say("document", null, "2027-01-04")).toBe("মেয়াদ: একটা locked document | ৭ দিন বাকি। | /expiry");
+});
+
+it("Budget ৮০% আর ১০০%-এ আলাদা কথা বলে", () => {
+  const budget = (spent_minor: number) => ({ spent_minor, limit_minor: 100_000 });
+  expect(budgetTone(budget(79_999))).toBe("ok"); // 79.999% is not 80%
+  expect(budgetTone(budget(80_000))).toBe("near");
+  expect(budgetTone(budget(99_999))).toBe("near");
+  expect(budgetTone(budget(100_000))).toBe("over");
+  expect(budgetText(budget(80_000))).toBe("৮০% শেষ, বাকি ৳200");
+  expect(budgetText(budget(100_000))).toBe("পুরোটা শেষ");
+  expect(budgetText(budget(112_550))).toBe("৳125.50 বেশি খরচ হয়ে গেছে");
+});
+
+it("মেয়াদ কথায়", () => {
+  const today = "2026-12-28";
+  expect(expiryText("2026-12-28", today)).toBe("আজ শেষ দিন");
+  expect(expiryText("2026-12-29", today)).toBe("কাল শেষ দিন");
+  expect(expiryText("2027-01-04", today)).toBe("৭ দিন বাকি");
+  expect(expiryText("2026-12-20", today)).toBe("শেষ হয়ে গেছে ২০ ডিসেম্বর");
+  expect(expiryText("2028-02-10", today)).toMatch(/^১০ .*২০২৮$/); // far away: the date itself
 });
 
 it("Bill-এর তারিখ কথায়", () => {

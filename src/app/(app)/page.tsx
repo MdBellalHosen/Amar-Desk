@@ -6,11 +6,19 @@ import { getPlaces, getTodaySlots } from "@/features/attendance/queries";
 import { BillList } from "@/features/bills/bill-list";
 import { getBills } from "@/features/bills/queries";
 import { backupIsDue } from "@/features/backup/queries";
+import { getBudgets } from "@/features/budget/queries";
+import { budgetText, budgetTone } from "@/features/budget/types";
 import { DashboardCards } from "@/features/dashboard/cards";
 import { cardOrder } from "@/features/dashboard/order";
+import { getExpiringDocuments } from "@/features/documents/queries";
+import { ExpiryList } from "@/features/expiry/expiry-list";
+import { getExpiries } from "@/features/expiry/queries";
+import { LoanList } from "@/features/loans/loan-list";
+import { getLoans } from "@/features/loans/queries";
 import { Amount } from "@/features/money/amount";
 import { getAccounts, getMoneyChoices, getMonthTotals } from "@/features/money/queries";
 import { TotalBalance } from "@/features/money/total-balance";
+import { getProjects } from "@/features/projects/queries";
 import { getSettings } from "@/features/settings/queries";
 import { getOpenTasks } from "@/features/tasks/queries";
 import { TaskList } from "@/features/tasks/task-list";
@@ -24,24 +32,50 @@ const TASKS_SHOWN = 6;
 export default async function HomePage() {
   await requireAdmin();
   const today = todayInDhaka();
-  const [settings, accounts, totals, slots, places, tasks, authenticators, backupDue, bills, choices] = await Promise.all([
+  const weekEnd = addDays(today, 7);
+  const [
+    settings,
+    accounts,
+    totals,
+    slots,
+    places,
+    tasks,
+    projects,
+    authenticators,
+    backupDue,
+    bills,
+    choices,
+    loans,
+    budgets,
+    expiries,
+    documents,
+  ] = await Promise.all([
     getSettings(),
     getAccounts(),
     getMonthTotals(monthOf(today)),
     getTodaySlots(),
     getPlaces(),
     getOpenTasks(),
+    getProjects(),
     listAuthenticators(),
     backupIsDue(),
     getBills(),
     getMoneyChoices(),
+    getLoans(),
+    getBudgets(monthOf(today)),
+    getExpiries(today, weekEnd),
+    getExpiringDocuments(today, weekEnd),
   ]);
 
   const total = accounts.reduce((sum, account) => sum + account.balance_minor, 0);
   const dueNow = tasks.filter((task) => task.due_on !== null && task.due_on <= today);
-  const weekEnd = addDays(today, 7);
   const upcoming = tasks.filter((task) => task.due_on !== null && task.due_on > today && task.due_on <= weekEnd);
-  const billsDue = bills.filter((bill) => bill.next_due_on <= weekEnd); // late ones too, until they are paid
+  // Late bills and loans stay here until they are paid.
+  const billsDue = bills.filter((bill) => bill.next_due_on <= weekEnd);
+  const loansDue = loans.filter((loan) => loan.left_minor > 0 && loan.due_on !== null && loan.due_on <= weekEnd);
+  const expiring = expiries.length + documents.length > 0;
+  const quiet = upcoming.length + billsDue.length + loansDue.length === 0 && !expiring;
+  const budgetsNearEnd = budgets.filter((budget) => budgetTone(budget) !== "ok");
 
   const cards = {
     money: (
@@ -63,6 +97,17 @@ export default async function HomePage() {
               </span>
               <ChevronRight aria-hidden className="ml-auto size-5 text-muted-foreground" />
             </Link>
+            {budgetsNearEnd.map((budget) => (
+              <Link key={budget.category_id} href="/budget" className="mt-1 flex min-h-11 items-center gap-2">
+                <CircleAlert
+                  aria-hidden
+                  className={`size-5 shrink-0 ${budgetTone(budget) === "over" ? "text-destructive" : "text-(--chart-expense)"}`}
+                />
+                <span>
+                  {budget.name}-এর budget: {budgetText(budget)}
+                </span>
+              </Link>
+            ))}
           </>
         ) : (
           <Start href="/money" label="প্রথম account যোগ করুন">
@@ -93,7 +138,7 @@ export default async function HomePage() {
       <section aria-labelledby="tasks">
         <CardHeading id="tasks" title="আজকের কাজ" href="/tasks" className="px-4 md:px-0" />
         {dueNow.length > 0 ? (
-          <TaskList tasks={dueNow.slice(0, TASKS_SHOWN)} today={today} />
+          <TaskList tasks={dueNow.slice(0, TASKS_SHOWN)} projects={projects} today={today} />
         ) : (
           <p className="px-4 text-muted-foreground md:px-0">
             {tasks.length > 0 ? "আজকের সব কাজ শেষ।" : "আজ কোনো কাজ নেই। + button চেপে যোগ করুন।"}
@@ -108,13 +153,14 @@ export default async function HomePage() {
     ),
     upcoming: (
       <section aria-labelledby="upcoming">
-        <CardHeading id="upcoming" title="আগামী ৭ দিন" href="/tasks?view=upcoming" className="px-4 md:px-0" />
-        {billsDue.length > 0 && <BillList bills={billsDue} choices={choices} today={today} />}
-        {upcoming.length > 0 ? (
-          <TaskList tasks={upcoming.slice(0, TASKS_SHOWN)} today={today} />
-        ) : billsDue.length > 0 ? null : (
-          <p className="px-4 text-muted-foreground md:px-0">সামনের ৭ দিনে কিছু নেই।</p>
-        )}
+        <CardHeading id="upcoming" title="আগামী ৭ দিন" href="/calendar" className="px-4 md:px-0" />
+        <div className="[&>.khata+.khata]:border-t-0">
+          {billsDue.length > 0 && <BillList bills={billsDue} choices={choices} today={today} />}
+          {loansDue.length > 0 && <LoanList loans={loansDue} choices={choices} today={today} />}
+          {expiring && <ExpiryList expiries={expiries} documents={documents} today={today} />}
+          {upcoming.length > 0 && <TaskList tasks={upcoming.slice(0, TASKS_SHOWN)} projects={projects} today={today} />}
+        </div>
+        {quiet && <p className="px-4 text-muted-foreground md:px-0">সামনের ৭ দিনে কিছু নেই।</p>}
       </section>
     ),
   };

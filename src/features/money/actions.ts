@@ -3,11 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { logActivity } from "@/features/activity/log";
+import { budgetNotice } from "@/features/budget/queries";
 import { requireAdmin } from "@/lib/auth/session";
 import { withoutDuplicates } from "@/lib/csv-import";
-import { isDate } from "@/lib/dates";
+import { amountInput, dayInput, noteInput, optionalIdInput } from "@/lib/form-input";
 import { parseTaka } from "@/lib/money";
-import { type ActionResult, rows, SAVE_FAILED } from "@/lib/query";
+import { type ActionResult, rows, SAVE_FAILED, saved } from "@/lib/query";
 import { createClient } from "@/lib/supabase/server";
 import { getAccounts, getAllTransactions, getCategories } from "./queries";
 
@@ -18,12 +19,6 @@ const DEFAULT_CATEGORIES = {
 
 const firstError = (error: z.ZodError) => ({ error: error.issues[0].message });
 
-const amount = z.string().transform((text, context) => {
-  const minor = parseTaka(text);
-  if (minor) return minor;
-  context.addIssue({ code: "custom", message: "টাকার পরিমাণ ঠিক করে লিখুন, যেমন 250 বা 250.50।" });
-  return z.NEVER;
-});
 /** Can be zero or negative: a card can start with a debt. */
 const signedAmount = z.string().transform((text, context) => {
   const negative = /^\s*[-−]/.test(text);
@@ -32,22 +27,6 @@ const signedAmount = z.string().transform((text, context) => {
   context.addIssue({ code: "custom", message: "টাকার পরিমাণ ঠিক করে লিখুন।" });
   return z.NEVER;
 });
-const day = z.string().refine(isDate, "তারিখ ঠিক করে দিন।");
-const note = z
-  .string()
-  .trim()
-  .max(500, "Note ৫০০ অক্ষরের মধ্যে লিখুন।")
-  .transform((text) => text || null);
-const optionalId = z
-  .string()
-  .transform((text) => text || null)
-  .pipe(z.uuid().nullable());
-
-function done(): ActionResult {
-  revalidatePath("/", "layout");
-  return {};
-}
-
 const accountInput = z.strictObject({
   id: z.uuid().optional(),
   name: z.string().trim().min(1, "Account-এর নাম দিন।").max(60),
@@ -70,7 +49,7 @@ export async function saveAccount(input: z.input<typeof accountInput>): Promise<
   const supabase = await createClient();
   if (id) {
     const { error } = await supabase.from("accounts").update(row).eq("id", id);
-    return error ? { error: SAVE_FAILED } : done();
+    return error ? { error: SAVE_FAILED } : saved();
   }
 
   const { error } = await supabase.from("accounts").insert(row);
@@ -83,7 +62,7 @@ export async function saveAccount(input: z.input<typeof accountInput>): Promise<
       ),
     );
   }
-  return done();
+  return saved();
 }
 
 export async function archiveAccount(input: { id: string; archived: boolean }): Promise<ActionResult> {
@@ -93,10 +72,10 @@ export async function archiveAccount(input: { id: string; archived: boolean }): 
     .from("accounts")
     .update({ archived_at: input.archived ? new Date().toISOString() : null })
     .eq("id", z.uuid().parse(input.id));
-  return error ? { error: SAVE_FAILED } : done();
+  return error ? { error: SAVE_FAILED } : saved();
 }
 
-const adjustInput = z.strictObject({ id: z.uuid(), actual: signedAmount, occurred_on: day });
+const adjustInput = z.strictObject({ id: z.uuid(), actual: signedAmount, occurred_on: dayInput });
 
 /** "I counted, and there is really this much." Saves the difference as an adjustment. */
 export async function adjustBalance(input: z.input<typeof adjustInput>): Promise<ActionResult> {
@@ -110,7 +89,7 @@ export async function adjustBalance(input: z.input<typeof adjustInput>): Promise
   const current = balances.find((row) => row.account_id === id);
   if (!current) return { error: SAVE_FAILED };
   const difference = actual - current.balance_minor;
-  if (difference === 0) return done();
+  if (difference === 0) return saved();
 
   const { error } = await supabase.from("transactions").insert({
     account_id: id,
@@ -118,28 +97,28 @@ export async function adjustBalance(input: z.input<typeof adjustInput>): Promise
     amount_minor: Math.abs(difference),
     occurred_on,
   });
-  return error ? { error: SAVE_FAILED } : done();
+  return error ? { error: SAVE_FAILED } : saved();
 }
 
 const entryInput = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.enum(["income", "expense"]),
     id: z.uuid().optional(),
-    amount,
+    amount: amountInput,
     account_id: z.uuid("Account বেছে নিন।"),
-    category_id: optionalId,
-    occurred_on: day,
-    note,
+    category_id: optionalIdInput,
+    occurred_on: dayInput,
+    note: noteInput(),
     receipt_id: z.uuid().optional(), // left out: the receipt stays as it was
   }),
   z.strictObject({
     kind: z.literal("transfer"),
     transfer_id: z.uuid().optional(),
-    amount,
+    amount: amountInput,
     account_id: z.uuid("কোন account থেকে, বেছে নিন।"),
     to_account_id: z.uuid("কোন account-এ, বেছে নিন।"),
-    occurred_on: day,
-    note,
+    occurred_on: dayInput,
+    note: noteInput(),
   }),
 ]);
 export type EntryInput = z.input<typeof entryInput>;
@@ -161,7 +140,7 @@ export async function saveEntry(input: EntryInput): Promise<ActionResult> {
       memo: entry.note,
       replaces: entry.transfer_id ?? null,
     });
-    return error ? { error: SAVE_FAILED } : done();
+    return error ? { error: SAVE_FAILED } : saved();
   }
 
   const row = {
@@ -176,7 +155,8 @@ export async function saveEntry(input: EntryInput): Promise<ActionResult> {
   const { error } = entry.id
     ? await supabase.from("transactions").update(row).eq("id", entry.id)
     : await supabase.from("transactions").insert(row);
-  return error ? { error: SAVE_FAILED } : done();
+  if (error) return { error: SAVE_FAILED };
+  return saved(entry.kind === "expense" ? await budgetNotice(entry.category_id, entry.occurred_on) : undefined);
 }
 
 /** Deleting one side of a transfer deletes the other side with it. */
@@ -187,7 +167,7 @@ export async function deleteEntry(input: { id: string; transfer_id: string | nul
   const { error } = input.transfer_id
     ? await query.eq("transfer_id", z.uuid().parse(input.transfer_id))
     : await query.eq("id", z.uuid().parse(input.id));
-  return error ? { error: "মোছা যায়নি। আবার চেষ্টা করুন।" } : done();
+  return error ? { error: "মোছা যায়নি। আবার চেষ্টা করুন।" } : saved();
 }
 
 const categoryInput = z.strictObject({
@@ -206,7 +186,7 @@ export async function saveCategory(input: z.input<typeof categoryInput>): Promis
     ? await supabase.from("categories").update({ name }).eq("id", id)
     : await supabase.from("categories").insert({ kind, name });
   if (error?.code === "23505") return { error: "এই নামে একটা category আগে থেকেই আছে।" };
-  return error ? { error: SAVE_FAILED } : done();
+  return error ? { error: SAVE_FAILED } : saved();
 }
 
 /** Old entries keep their category, so it is hidden from the add form, not deleted. */
@@ -217,16 +197,16 @@ export async function archiveCategory(input: { id: string; archived: boolean }):
     .from("categories")
     .update({ archived_at: input.archived ? new Date().toISOString() : null })
     .eq("id", z.uuid().parse(input.id));
-  return error ? { error: SAVE_FAILED } : done();
+  return error ? { error: SAVE_FAILED } : saved();
 }
 
 const recurringInput = z.strictObject({
   kind: z.enum(["income", "expense"]),
-  amount,
+  amount: amountInput,
   account_id: z.uuid("Account বেছে নিন।"),
-  category_id: optionalId,
-  occurred_on: day,
-  note,
+  category_id: optionalIdInput,
+  occurred_on: dayInput,
+  note: noteInput(),
   repeat_rule: z.enum(["daily", "weekly", "monthly", "yearly"]),
 });
 export type RecurringInput = z.input<typeof recurringInput>;
@@ -243,14 +223,14 @@ export async function saveRecurring(input: RecurringInput): Promise<ActionResult
     .insert({ ...rest, type: kind, amount_minor, anchor: occurred_on, next_on: occurred_on });
   if (error) return { error: SAVE_FAILED };
   await supabase.rpc("post_recurring");
-  return done();
+  return saved();
 }
 
 export async function stopRecurring(input: { id: string }): Promise<ActionResult> {
   await requireAdmin();
   const supabase = await createClient();
   const { error } = await supabase.from("recurring_entries").delete().eq("id", z.uuid().parse(input.id));
-  return error ? { error: SAVE_FAILED } : done();
+  return error ? { error: SAVE_FAILED } : saved();
 }
 
 /** Runs when the app opens and something is due. Returns how many entries were added. */
@@ -269,10 +249,10 @@ const importInput = z.strictObject({
       z.strictObject({
         type: z.enum(["income", "expense"]),
         amount_minor: z.int().positive().max(100_000_000_000_000),
-        occurred_on: day,
+        occurred_on: dayInput,
         category: z.string().trim().max(40),
         account: z.string().trim(),
-        note,
+        note: noteInput(),
       }),
     )
     .min(1)

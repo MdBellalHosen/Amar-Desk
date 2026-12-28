@@ -19,7 +19,7 @@ export function Toaster() {
       const next = (event as CustomEvent<Toast>).detail;
       clearTimeout(timer);
       setCurrent(next);
-      timer = setTimeout(() => setCurrent(undefined), next.undo ? 6000 : 2500);
+      timer = setTimeout(() => setCurrent(undefined), next.undo ? 6000 : next.text.length > 40 ? 5000 : 2500);
     }
     window.addEventListener(EVENT, show);
     return () => {

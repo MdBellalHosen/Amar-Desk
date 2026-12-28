@@ -80,6 +80,8 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
         )}
         <nav aria-label="Money-র অন্য page" className="mt-6 flex flex-wrap gap-x-6 px-4 md:px-0">
           {[
+            ["/budget", "Budget"],
+            ["/loans", "দেনা-পাওনা"],
             ["/analytics", "Chart দেখুন"],
             ["/money/recurring", "Recurring"],
             ["/money/categories", "Category"],

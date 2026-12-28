@@ -1,6 +1,7 @@
-import type { MasterKey, RecoveryKey } from "@/lib/crypto/vault-key";
+import type { MasterKey, PasskeyKey, RecoveryKey } from "@/lib/crypto/vault-key";
 
-export type VaultKeys = { master: MasterKey; recovery: RecoveryKey };
+export type SavedPasskey = PasskeyKey & { id: string; label: string; created_at: string };
+export type VaultKeys = { master: MasterKey; recovery: RecoveryKey; passkeys: SavedPasskey[] };
 export type VaultRow = { id: string; version: number; ciphertext: string; iv: string };
 
 export const VAULT_CATEGORIES = {

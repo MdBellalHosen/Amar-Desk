@@ -26,6 +26,22 @@ export async function getDocuments(where: "active" | "trash"): Promise<DocumentR
   }
 }
 
+/** Documents that run out some day, the nearest first. */
+export async function getExpiringDocuments(from = "0001-01-01", to = "9999-12-31"): Promise<DocumentRow[]> {
+  const supabase = await createClient();
+  return rows<DocumentRow>(
+    supabase
+      .from("documents")
+      .select(COLUMNS)
+      .not("uploaded_at", "is", null)
+      .is("deleted_at", null)
+      .gte("expires_on", from)
+      .lte("expires_on", to)
+      .order("expires_on")
+      .limit(PAGE),
+  );
+}
+
 export async function getDocument(id: string): Promise<DocumentRow | null> {
   const supabase = await createClient();
   const [row] = await rows<DocumentRow>(

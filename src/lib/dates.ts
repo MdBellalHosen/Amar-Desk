@@ -61,3 +61,9 @@ export function friendlyDate(date: string, today: string) {
   if (date === addDays(today, 1)) return "আগামীকাল";
   return date.slice(0, 4) === today.slice(0, 4) ? longDate(date) : fullDate(date);
 }
+
+/** "17:05:00" gives "৫:০৫ PM". */
+export function clockText(time: string) {
+  const [hour, minute] = time.split(":").map(Number);
+  return toBanglaDigits(`${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`);
+}

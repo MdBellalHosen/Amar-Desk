@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { open, seal } from "@/lib/crypto/aead";
-import { fromBase64, toBase64, utf8 } from "@/lib/crypto/bytes";
+import { fromBase64, randomBytes, toBase64, utf8 } from "@/lib/crypto/bytes";
 import {
   createRecoveryBytes,
   formatRecoveryKey,
@@ -8,9 +8,14 @@ import {
 } from "@/lib/crypto/recovery-key";
 import {
   createVaultKeys,
+  proveMaster,
+  rewrapForNewMaster,
   unlockWithMasterPassword,
+  unlockWithPasskey,
   unlockWithRecoveryKey,
+  wrapForPasskey,
 } from "@/lib/crypto/vault-key";
+import { passkeyKeySchema } from "@/lib/crypto/wrapped-key-schema";
 
 const MASTER = "নীল নৌকা ভাসে রাতের নদীতে 7";
 
@@ -49,6 +54,38 @@ describe("vault key (PRD 6.4 ও section 10)", () => {
       const changed = { ...keys.recovery, [field]: flipOneBit(keys.recovery[field]) };
       await expect(unlockWithRecoveryKey(keys.recoveryKey, changed), field).rejects.toThrow();
     }
+  });
+
+  describe("Face ID (passkey PRF)", () => {
+    const params = {
+      kdf: "webauthn-prf-hkdf-sha256" as const,
+      v: 1 as const,
+      credential_id: toBase64(utf8("credential")),
+      rp_id: "localhost",
+    };
+
+    it("একই Vault Key খোলে, আর master password বদলালেও কাজ করে", async () => {
+      const secret = randomBytes(32);
+      const passkey = await wrapForPasskey(await proveMaster(MASTER, keys.master), secret, params);
+      expect(passkeyKeySchema.safeParse(passkey).success).toBe(true);
+      const { key } = await rewrapForNewMaster({ password: MASTER, wrapped: keys.master }, "নতুন লম্বা master password 9");
+      const sealed = await seal(key, utf8("facebook password"), "item-1/1");
+      const byFace = await unlockWithPasskey(secret, passkey);
+      expect(new TextDecoder().decode(await open(byFace, sealed, "item-1/1"))).toBe("facebook password");
+      await expect(crypto.subtle.exportKey("raw", byFace)).rejects.toThrow();
+    });
+
+    it("অন্য passkey, বদলানো key বা অন্য ধরনের key দিয়ে খোলে না", async () => {
+      const secret = randomBytes(32);
+      const passkey = await wrapForPasskey(await proveMaster(MASTER, keys.master), secret, params);
+      await expect(unlockWithPasskey(randomBytes(32), passkey)).rejects.toThrow();
+      await expect(unlockWithPasskey(secret, { ...passkey, wrapped_key: flipOneBit(passkey.wrapped_key) })).rejects.toThrow();
+      await expect(unlockWithPasskey(secret, { ...passkey, wrapped_key: keys.recovery.wrapped_key, iv: keys.recovery.iv })).rejects.toThrow();
+    });
+
+    it("ভুল master password দিয়ে passkey বসানো যায় না", async () => {
+      await expect(proveMaster("ভুল password", keys.master)).rejects.toThrow();
+    });
   });
 
   it("এক জায়গার ciphertext অন্য জায়গায় বসালে খোলে না", async () => {

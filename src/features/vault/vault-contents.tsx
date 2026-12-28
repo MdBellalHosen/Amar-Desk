@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, CircleAlert, Copy, ExternalLink, Eye, EyeOff, KeyRound, Lock, Plus } from "lucide-react";
+import { ChevronRight, CircleAlert, Copy, ExternalLink, Eye, EyeOff, KeyRound, Lock, Plus, ScanFace } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,7 @@ import { passwordStrength } from "@/lib/password-rules";
 import { matches, searchable } from "@/lib/tags";
 import { copySecret } from "./copy-secret";
 import { ItemForm, type OpenItem } from "./item-form";
+import { PasskeySettings } from "./passkey-settings";
 import { VAULT_CATEGORIES, type VaultKeys, type VaultRow } from "./types";
 import { ChangeMasterForm, UnlockForm } from "./unlock-form";
 import { useVault } from "./vault-provider";
@@ -33,7 +34,7 @@ export function VaultView({ keys, rows }: { keys: VaultKeys; rows: VaultRow[] })
 }
 
 type Entry = OpenItem | { id: string; version: number; item: null };
-type Panel = { kind: "new" } | { kind: "master" } | { kind: "view" | "edit"; id: string };
+type Panel = { kind: "new" } | { kind: "master" } | { kind: "passkey" } | { kind: "view" | "edit"; id: string };
 
 function VaultContents({ vaultKey, keys, rows }: { vaultKey: CryptoKey; keys: VaultKeys; rows: VaultRow[] }) {
   const vault = useVault();
@@ -136,9 +137,12 @@ function VaultContents({ vaultKey, keys, rows }: { vaultKey: CryptoKey; keys: Va
         <p className="mt-4 px-4 text-muted-foreground md:px-0">এই নামে কিছু নেই।</p>
       )}
 
-      <div className="mt-6 px-4 md:px-0">
-        <Button variant="ghost" size="sm" className="-ml-4 text-muted-foreground" onClick={() => setPanel({ kind: "master" })}>
+      <div className="mt-6 -ml-4 flex flex-col items-start px-4 md:px-0">
+        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setPanel({ kind: "master" })}>
           <KeyRound aria-hidden /> Master password বদলান
+        </Button>
+        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setPanel({ kind: "passkey" })}>
+          <ScanFace aria-hidden /> Face ID দিয়ে খোলা
         </Button>
       </div>
 
@@ -151,6 +155,11 @@ function VaultContents({ vaultKey, keys, rows }: { vaultKey: CryptoKey; keys: Va
         {panel?.kind === "master" && (
           <SheetContent title="Master password বদলান">
             <ChangeMasterForm keys={keys} onDone={close} />
+          </SheetContent>
+        )}
+        {panel?.kind === "passkey" && (
+          <SheetContent title="Face ID দিয়ে vault খোলা">
+            <PasskeySettings keys={keys} onDone={close} />
           </SheetContent>
         )}
         {panel?.kind === "view" && opened && (

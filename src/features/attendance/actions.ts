@@ -1,17 +1,11 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { STATUSES } from "@/lib/attendance";
 import { requireAdmin } from "@/lib/auth/session";
 import { isDate } from "@/lib/dates";
-import { type ActionResult, SAVE_FAILED } from "@/lib/query";
+import { type ActionResult, SAVE_FAILED, saved } from "@/lib/query";
 import { createClient } from "@/lib/supabase/server";
-
-function done(): ActionResult {
-  revalidatePath("/", "layout");
-  return {};
-}
 
 const placeInput = z.strictObject({
   id: z.uuid().optional(),
@@ -35,7 +29,7 @@ export async function savePlace(input: z.input<typeof placeInput>): Promise<Acti
   const { error } = id
     ? await supabase.from("attendance_places").update(place).eq("id", id)
     : await supabase.from("attendance_places").insert(place);
-  return error ? { error: SAVE_FAILED } : done();
+  return error ? { error: SAVE_FAILED } : saved();
 }
 
 export async function archivePlace(input: { id: string; archived: boolean }): Promise<ActionResult> {
@@ -45,7 +39,7 @@ export async function archivePlace(input: { id: string; archived: boolean }): Pr
     .from("attendance_places")
     .update({ archived_at: input.archived ? new Date().toISOString() : null })
     .eq("id", z.uuid().parse(input.id));
-  return error ? { error: SAVE_FAILED } : done();
+  return error ? { error: SAVE_FAILED } : saved();
 }
 
 const markInput = z.strictObject({
@@ -72,5 +66,5 @@ export async function markAttendance(input: z.input<typeof markInput>): Promise<
         .eq("place_id", slot.place_id)
         .eq("date", slot.date)
         .eq("session_no", slot.session_no);
-  return error ? { error: SAVE_FAILED } : done();
+  return error ? { error: SAVE_FAILED } : saved();
 }

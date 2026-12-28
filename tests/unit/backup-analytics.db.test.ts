@@ -50,6 +50,12 @@ async function fill() {
   await run("select public.complete_task($1)", [task]);
   await run("insert into public.notes (title, body, tags) values ('Capstone', '- [ ] proposal লেখা', '{EWU}')");
   await run("insert into public.vault_items (id, ciphertext, iv) values (gen_random_uuid(), $1, $2)", ["B".repeat(24), "C".repeat(16)]);
+  await run("insert into public.budgets (category_id, month, limit_minor) values ($1, '2026-12-01', 500000)", [food]);
+  await run("select public.save_loan(null, 'Rahim', 'lent', 50000, '2026-12-20', '2027-01-01', null, $1)", [cash]);
+  await run("select public.pay_loan(id, 20000, '2026-12-25', $1) from public.loans", [cash]);
+  const project = await newId("insert into public.projects (name, live_url) values ('Amar Desk', 'https://example.com')");
+  await run("insert into public.tasks (title, project_id, started_at) values ('Board', $1, now())", [project]);
+  await run("insert into public.expiries (title, kind, expires_on) values ('ollyex.com', 'domain', '2027-05-01')");
   return { cash, bkash, food, place, file };
 }
 
@@ -72,11 +78,17 @@ describe("Backup ও restore (M23)", () => {
     const fresh = await createTestDb();
     const there = on(fresh);
     await finishSetup(fresh, "Z");
+    await there("insert into public.vault_keys (type, salt, kdf_params, wrapped_key, iv) values ('passkey', $1, '{}', $2, $3)", [
+      "P".repeat(24),
+      "P".repeat(64),
+      "P".repeat(16),
+    ]);
     await there("select public.restore_data($1, $2, $3)", [data, wrapped("A"), wrapped("A")]);
 
     expect(await counts(there)).toEqual({ ...(await counts(run)), documents: 0 }); // the files are still to come
     const balance = "select sum(balance_minor)::int as total from public.account_balances()";
     expect(await there(balance)).toEqual(await run(balance));
+    // The passkey of the vault that was here before is gone: it opens nothing now.
     expect(await there("select distinct salt from public.vault_keys")).toEqual([{ salt: "A".repeat(24) }]);
     expect(await there("select storage_path, uploaded_at from public.documents")).toEqual([
       { storage_path: `${OWNER.id}/33333333-3333-4333-8333-333333333333`, uploaded_at: null },
@@ -116,7 +128,8 @@ describe("Backup ও restore (M23)", () => {
   it("পুরনো backup-এ নতুন column না থাকলেও, আর file ছাড়া backup-ও ফেরে", async () => {
     await fill();
     const data = await exported(run);
-    for (const row of data.tasks) delete row.priority;
+    for (const row of data.tasks) for (const column of ["priority", "project_id", "started_at"]) delete row[column];
+    for (const table of ["budgets", "loans", "loan_payments", "projects", "expiries"]) delete data[table];
     data.documents = [];
     const fresh = await createTestDb();
     await finishSetup(fresh, "Z");
@@ -188,6 +201,9 @@ describe("Search (M22)", () => {
     expect(await found("CAPSTONE ewu")).toEqual(["note"]);
     expect(await found("বাজার memo")).toEqual(["document"]);
     expect(await found("cse")).toEqual(["place"]);
+    expect(await found("rahim")).toEqual(["loan", "transaction", "transaction"]);
+    expect(await found("ollyex")).toEqual(["expiry"]);
+    expect(await found("amar desk")).toEqual(["project"]);
     expect(await found("bill")).toEqual(["task", "task"]);
     expect(await found("capstone বাজার")).toEqual([]);
     expect(await found("   ")).toEqual([]);

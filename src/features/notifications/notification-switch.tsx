@@ -43,7 +43,7 @@ export function NotificationSwitch({ publicKey }: { publicKey: string | null }) 
   return (
     <div className="space-y-3">
       <p className="text-muted-foreground">
-        {WHY[now.state] ?? "সময় দেওয়া task আর bill-এর শেষ তারিখ মনে করিয়ে দেব, আর সকালে দিনের কাজের সংখ্যা।"}
+        {WHY[now.state] ?? "সময় দেওয়া task, আর bill, ধার ও মেয়াদের শেষ তারিখ মনে করিয়ে দেব, আর সকালে দিনের কাজের সংখ্যা।"}
       </p>
       {now.state === "off" && (
         <Button size="sm" disabled={on.pending} onClick={() => on.submit(publicKey)}>

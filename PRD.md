@@ -181,7 +181,7 @@ flowchart LR
 | ID | Done বলতে যা বোঝাবে |
 |---|---|
 | M08 | 80% ও 100%-এ সতর্কতা। আগের মাসের budget copy করা যায় |
-| M09 | আংশিক শোধ, বাকি টাকা ও তারিখ দেখা যায়। শোধ করলে M06-এ entry হয় |
+| M09 | আংশিক শোধ, বাকি টাকা ও তারিখ দেখা যায়। শোধ করলে M06-এ entry হয়, তবে সেটা আয় বা ব্যয়ে ধরা হয় না |
 | M10 | Weekly, monthly, yearly cycle। "Paid" চাপলে expense হয় ও পরের তারিখ বসে |
 | M11 | লক্ষ্য, শেষ তারিখ, অগ্রগতি, মাসে কত লাগবে |
 | M12 | Today, Upcoming, Done view। Recurring task ও swipe করে শেষ করা |
@@ -263,7 +263,7 @@ create policy "owner with 2fa" on public.tasks
 ```text
 master password --Argon2id--> KEK --unwrap--> Vault Key (random 256-bit)
 recovery key    --HKDF------> KEK --unwrap--> একই Vault Key
-passkey PRF     --HKDF------> KEK --unwrap--> একই Vault Key   (Phase 2)
+passkey PRF     --HKDF------> KEK --unwrap--> একই Vault Key
 
 Vault Key --AES-256-GCM--> প্রতিটি vault item, Journal, Locked file
 ```
@@ -287,23 +287,26 @@ Vault Key --AES-256-GCM--> প্রতিটি vault item, Journal, Locked fil
 | Table | মূল field |
 |---|---|
 | `settings` | theme, timezone (`Asia/Dhaka`), currency, onboarding_done, ai_scopes, hide_balance, dashboard_order, last_backup_at |
-| `vault_keys` | type (master/recovery/passkey), salt, kdf_params, wrapped_key, iv |
+| `vault_keys` | type (master/recovery/passkey), label, salt, kdf_params, wrapped_key, iv |
 | `vault_items` | ciphertext, iv, version |
 | `documents` | storage_path, mode (normal/locked), title, mime_type, tags, category, folder, size, expires_on, file_iv, meta_ciphertext, meta_iv, version, uploaded_at, deleted_at, restoring |
 | `attendance_places` | name, weekdays, sessions_per_day, target_percent, count_late, archived_at |
 | `attendance_records` | place_id, date, session_no, status, note |
 | `accounts` | name, type, opening_minor, currency, last4, archived_at |
-| `transactions` | account_id, type, amount_minor, category_id, transfer_id, occurred_on, note, receipt_id, recurring_id, bill_id, bill_due_on |
+| `transactions` | account_id, type (income, expense, transfer_in/out, adjustment_in/out, loan_in/out), amount_minor, category_id, transfer_id, occurred_on, note, receipt_id, recurring_id, bill_id, bill_due_on |
 | `recurring_entries` | type, account_id, category_id, amount_minor, note, repeat_rule, anchor, next_on |
 | `categories` | name, kind, color, icon |
 | `budgets` | category_id, month, limit_minor |
-| `loans`, `loan_payments` | person, direction, amount_minor, due_on |
+| `loans` | person, direction (lent/borrowed), amount_minor, started_on, due_on, note, transaction_id |
+| `loan_payments` | loan_id, amount_minor, paid_on, transaction_id |
+| `expiries` | title, kind, expires_on, note। Document-এর মেয়াদ থাকে `documents.expires_on`-এ |
 | `bills` | name, amount_minor, cycle, anchor, next_due_on, account_id, category_id, remind_days, note |
 | `goals` | title, target, current, due_on |
-| `tasks` | title, priority, due_on, due_time, repeat_rule, subtasks, note, project_id (Phase 2), done_at |
-| `reminders` | source_type, source_id, remind_at, sent_at। যা পাঠানো হয়ে গেছে তার খাতা, লেখে শুধু cron |
+| `tasks` | title, priority, due_on, due_time, repeat_rule, subtasks, note, project_id, started_at, done_at |
+| `reminders` | source_type (task, bill, loan, expiry, document, daily), source_id, remind_at, sent_at। যা পাঠানো হয়ে গেছে তার খাতা, লেখে শুধু cron |
 | `notes` | title, body (Markdown), tags, pinned_at, version |
-| `projects`, `contacts`, `bookmarks` | module অনুযায়ী |
+| `projects` | name, note, repo_url, live_url, archived_at |
+| `contacts`, `bookmarks` | module অনুযায়ী |
 | `habits`, `habit_logs` | name, frequency / date |
 | `journal_entries` | ciphertext, iv, entry_date |
 | `courses`, `study_logs` | title, progress / minutes |

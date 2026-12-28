@@ -1,10 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { type ReactNode, useState, useTransition } from "react";
 import { Choice } from "@/components/choice";
 import { FormError } from "@/components/form-error";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { BudgetMeter } from "@/features/budget/budget-list";
+import { type Budget, budgetText } from "@/features/budget/types";
+import { isIncoming } from "@/features/money/types";
 import { addDays, addMonths, friendlyDate, monthName, monthStart } from "@/lib/dates";
 import { toBanglaDigits } from "@/lib/digits";
 import { formatTaka } from "@/lib/money";
@@ -28,11 +32,13 @@ type AnalyticsViewProps = {
   byMonth: { month: string; income_minor: number; expense_minor: number }[];
   slices: Slice[];
   places: { id: string; name: string; target: number; months: AttendanceMonth[] }[];
+  /** Always this month: a limit is for a whole month. */
+  budgets: Budget[];
 };
 
 type Opened = { title: string; entries?: FoundEntry[]; error?: string };
 
-export function AnalyticsView({ today, from, to, hideBalance, balance, byMonth, slices, places }: AnalyticsViewProps) {
+export function AnalyticsView({ today, from, to, hideBalance, balance, byMonth, slices, places, budgets }: AnalyticsViewProps) {
   const [opened, setOpened] = useState<Opened>();
   const [placeId, setPlaceId] = useState(places[0]?.id ?? "");
   const [, startTransition] = useTransition();
@@ -101,6 +107,29 @@ export function AnalyticsView({ today, from, to, hideBalance, balance, byMonth, 
         )}
       </ChartSection>
 
+      <ChartSection id="budget" title="এই মাসের budget কতটা শেষ">
+        {budgets.length > 0 ? (
+          <ul className="space-y-4">
+            {budgets.map((budget) => (
+              <li key={budget.category_id}>
+                <p className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3">
+                  {budget.name}
+                  <span className="text-sm text-muted-foreground">{budgetText(budget)}</span>
+                </p>
+                <BudgetMeter budget={budget} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-muted-foreground">
+            কোনো সীমা বসানো নেই।{" "}
+            <Link href="/budget" className="font-medium text-primary underline underline-offset-4">
+              Budget বসান
+            </Link>
+          </p>
+        )}
+      </ChartSection>
+
       {place && (
         <ChartSection id="attendance" title="Attendance কেমন">
           {places.length > 1 && (
@@ -142,7 +171,7 @@ export function AnalyticsView({ today, from, to, hideBalance, balance, byMonth, 
               {opened.entries?.length === 0 && <p className="text-muted-foreground">কোনো আয় বা ব্যয় নেই।</p>}
               <ul className="divide-y">
                 {opened.entries?.map((entry) => {
-                  const incoming = entry.type === "income" || entry.type === "adjustment_in";
+                  const incoming = isIncoming(entry.type);
                   return (
                     <li key={entry.id} className="flex items-center justify-between gap-3 py-2.5">
                       <span className="min-w-0">

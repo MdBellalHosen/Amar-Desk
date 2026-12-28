@@ -57,8 +57,8 @@ export function EntryForm({ choices, today, entry, onDone }: EntryFormProps) {
       const saved = await saveReceipt(receipt, input.occurred_on);
       return "error" in saved ? saved : saveEntry({ ...input, receipt_id: saved.id });
     },
-    () => {
-      toast(entry ? "বদল save হয়েছে" : "যোগ হয়েছে");
+    ({ notice }) => {
+      toast(notice ?? (entry ? "বদল save হয়েছে" : "যোগ হয়েছে"));
       onDone();
     },
   );

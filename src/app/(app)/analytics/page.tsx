@@ -7,10 +7,11 @@ import { AnalyticsView } from "@/features/analytics/analytics-view";
 import { monthRange, PERIODS, readPeriod, toSlices } from "@/features/analytics/period";
 import { getAttendanceByMonth, getMoneyAnalytics } from "@/features/analytics/queries";
 import { getPlaces } from "@/features/attendance/queries";
+import { getBudgets } from "@/features/budget/queries";
 import { getAccounts, getCategories } from "@/features/money/queries";
 import { getSettings } from "@/features/settings/queries";
 import { requireAdmin } from "@/lib/auth/session";
-import { todayInDhaka } from "@/lib/dates";
+import { monthOf, todayInDhaka } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Analytics" };
@@ -25,12 +26,13 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsPageProps
   const custom = params.period === "custom";
   const months = monthRange(period);
 
-  const [money, accounts, categories, allPlaces, settings] = await Promise.all([
+  const [money, accounts, categories, allPlaces, settings, budgets] = await Promise.all([
     getMoneyAnalytics(period, months),
     getAccounts(),
     getCategories(),
     getPlaces(),
     getSettings(),
+    getBudgets(monthOf(today)),
   ]);
   const places = await Promise.all(
     allPlaces
@@ -99,6 +101,7 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsPageProps
         byMonth={money.byMonth}
         slices={toSlices(money.spending, (id) => (id ? (names.get(id) ?? "অজানা") : "Category ছাড়া"))}
         places={places}
+        budgets={budgets}
       />
     </>
   );

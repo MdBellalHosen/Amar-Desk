@@ -9,6 +9,13 @@ export type Argon2Params = {
   parallelism: number;
 };
 export type HkdfParams = { kdf: "hkdf-sha256"; v: 1 };
+export type PasskeyParams = {
+  kdf: "webauthn-prf-hkdf-sha256";
+  v: 1;
+  /** Which passkey, and the web address it belongs to. Neither is a secret. */
+  credential_id: string;
+  rp_id: string;
+};
 
 /** PRD 6.4. Saved next to each key, so it can be raised later without locking anyone out. */
 export const ARGON2_PARAMS: Argon2Params = {
@@ -41,12 +48,13 @@ export async function keyFromMasterPassword(password: string, salt: Bytes, param
   return importAesKey(new Uint8Array(raw));
 }
 
-export async function keyFromRecoveryBytes(recovery: Bytes, salt: Bytes) {
-  const base = await crypto.subtle.importKey("raw", recovery, "HKDF", false, ["deriveBits"]);
-  const raw = await crypto.subtle.deriveBits(
-    { name: "HKDF", hash: "SHA-256", salt, info: utf8("amar-desk/recovery-key/v1") },
-    base,
-    256,
-  );
+async function hkdf(secret: Bytes, salt: Bytes, info: string) {
+  const base = await crypto.subtle.importKey("raw", secret, "HKDF", false, ["deriveBits"]);
+  const raw = await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info: utf8(info) }, base, 256);
   return importAesKey(new Uint8Array(raw));
 }
+
+export const keyFromRecoveryBytes = (recovery: Bytes, salt: Bytes) => hkdf(recovery, salt, "amar-desk/recovery-key/v1");
+
+/** `secret` is what the passkey gives after Face ID (WebAuthn PRF): 32 bytes only that passkey can make. */
+export const keyFromPasskeySecret = (secret: Bytes, salt: Bytes) => hkdf(secret, salt, "amar-desk/passkey/v1");

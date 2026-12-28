@@ -11,8 +11,16 @@ export type Task = {
   repeat_rule: RepeatRule | null;
   subtasks: Subtask[];
   note: string | null;
+  project_id: string | null;
+  started_at: string | null;
   done_at: string | null;
 };
+
+/** Where a task is on a project's board (PRD M15). */
+export const STAGES = { todo: "Todo", doing: "Doing", done: "Done" } as const;
+export type Stage = keyof typeof STAGES;
+export const stageOf = (task: Pick<Task, "started_at" | "done_at">): Stage =>
+  task.done_at ? "done" : task.started_at ? "doing" : "todo";
 
 export const PRIORITIES = [
   { value: "1", label: "জরুরি" },

@@ -35,6 +35,14 @@ const seed: Record<string, string> = {
     values ('${OWNER.id}', 'expense', '${id(1)}', 100, 'monthly', '2099-01-01', '2099-01-01')`,
   bills: `insert into public.bills (user_id, name, amount_minor, cycle, anchor, next_due_on)
     values ('${OWNER.id}', 'x', 100, 'monthly', '2099-01-01', '2099-01-01')`,
+  budgets: `insert into public.budgets (user_id, category_id, month, limit_minor)
+    select user_id, id, '2026-12-01', 100 from public.categories`,
+  loans: `insert into public.loans (id, user_id, person, direction, amount_minor, started_on)
+    values ('${id(8)}', '${OWNER.id}', 'x', 'lent', 100, '2026-12-28')`,
+  loan_payments: `insert into public.loan_payments (user_id, loan_id, amount_minor, paid_on)
+    values ('${OWNER.id}', '${id(8)}', 100, '2026-12-28')`,
+  projects: `insert into public.projects (user_id, name) values ('${OWNER.id}', 'x')`,
+  expiries: `insert into public.expiries (user_id, title, kind, expires_on) values ('${OWNER.id}', 'x', 'domain', '2099-01-01')`,
   reminders: `insert into public.reminders (user_id, source_type, remind_at) values ('${OWNER.id}', 'daily', now())`,
   push_subscriptions: `insert into public.push_subscriptions (user_id, endpoint, p256dh, auth)
     values ('${OWNER.id}', 'https://web.push.apple.com/x', '${"A".repeat(87)}', '${"A".repeat(22)}')`,

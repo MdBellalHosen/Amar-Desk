@@ -1,31 +1,25 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/session";
-import { isDate } from "@/lib/dates";
-import { type ActionResult, SAVE_FAILED } from "@/lib/query";
+import { noteInput, optionalDayInput, optionalIdInput } from "@/lib/form-input";
+import { type ActionResult, SAVE_FAILED, saved } from "@/lib/query";
 import { createClient } from "@/lib/supabase/server";
-
-function done(): ActionResult {
-  revalidatePath("/", "layout");
-  return {};
-}
-
-const emptyToNull = (text: string) => text || null;
+import type { Stage } from "./types";
 
 const taskInput = z
   .strictObject({
     id: z.uuid().optional(),
     title: z.string().trim().min(1, "কী করতে হবে লিখুন।").max(200, "নাম ২০০ অক্ষরের মধ্যে লিখুন।"),
     priority: z.enum(["1", "2", "3"]).transform(Number),
-    due_on: z.string().transform(emptyToNull).refine((text) => text === null || isDate(text), "তারিখ ঠিক করে দিন।"),
+    due_on: optionalDayInput,
     due_time: z
       .string()
       .regex(/^(\d{2}:\d{2}(:\d{2})?)?$/)
-      .transform(emptyToNull),
-    repeat_rule: z.enum(["", "daily", "weekly", "monthly", "yearly"]).transform(emptyToNull),
-    note: z.string().trim().max(2000, "Note ২০০০ অক্ষরের মধ্যে লিখুন।").transform(emptyToNull),
+      .transform((text) => text || null),
+    repeat_rule: z.enum(["", "daily", "weekly", "monthly", "yearly"]).transform((text) => text || null),
+    note: noteInput(2000, "২০০০"),
+    project_id: optionalIdInput.optional(), // left out by the AI: it knows no projects
     subtasks: z
       .array(z.strictObject({ id: z.string().max(40), title: z.string().trim().max(200), done: z.boolean() }))
       .max(50)
@@ -45,7 +39,7 @@ export async function saveTask(input: TaskInput): Promise<ActionResult> {
   const { error } = id
     ? await supabase.from("tasks").update(task).eq("id", id)
     : await supabase.from("tasks").insert(task);
-  return error ? { error: SAVE_FAILED } : done();
+  return error ? { error: SAVE_FAILED } : saved();
 }
 
 export async function setTaskDone(input: { id: string; done: boolean }): Promise<ActionResult> {
@@ -54,12 +48,22 @@ export async function setTaskDone(input: { id: string; done: boolean }): Promise
   const { error } = await supabase.rpc(input.done ? "complete_task" : "reopen_task", {
     task_id: z.uuid().parse(input.id),
   });
-  return error ? { error: SAVE_FAILED } : done();
+  return error ? { error: SAVE_FAILED } : saved();
 }
 
 export async function deleteTask(input: { id: string }): Promise<ActionResult> {
   await requireAdmin();
   const supabase = await createClient();
   const { error } = await supabase.from("tasks").delete().eq("id", z.uuid().parse(input.id));
-  return error ? { error: "মোছা যায়নি। আবার চেষ্টা করুন।" } : done();
+  return error ? { error: "মোছা যায়নি। আবার চেষ্টা করুন।" } : saved();
+}
+
+export async function moveTask(input: { id: string; stage: Stage }): Promise<ActionResult> {
+  await requireAdmin();
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("move_task", {
+    task_id: z.uuid().parse(input.id),
+    stage: z.enum(["todo", "doing", "done"]).parse(input.stage),
+  });
+  return error ? { error: SAVE_FAILED } : saved();
 }

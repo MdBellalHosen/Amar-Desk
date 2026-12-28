@@ -4,6 +4,7 @@ import { getPlaces, getTodaySlots } from "@/features/attendance/queries";
 import { getMoneyChoices, recurringIsDue } from "@/features/money/queries";
 import { RecurringPoster } from "@/features/money/recurring-poster";
 import { KeepAddress } from "@/features/notifications/keep-address";
+import { getProjects } from "@/features/projects/queries";
 import { Navigation } from "@/features/shell/navigation";
 import { QuickAdd } from "@/features/shell/quick-add";
 import { VaultProvider } from "@/features/vault/vault-provider";
@@ -12,18 +13,19 @@ import { todayInDhaka } from "@/lib/dates";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   await requireAdmin();
-  const [money, slots, places, recurringDue] = await Promise.all([
+  const [money, slots, places, recurringDue, projects] = await Promise.all([
     getMoneyChoices(),
     getTodaySlots(),
     getPlaces(),
     recurringIsDue(),
+    getProjects(),
   ]);
   const hasPlaces = places.some((place) => !place.archived_at);
   return (
     <VaultProvider>
       <div className="md:flex">
         <Navigation
-          quickAdd={<QuickAdd money={money} slots={slots} hasPlaces={hasPlaces} today={todayInDhaka()} />}
+          quickAdd={<QuickAdd money={money} slots={slots} hasPlaces={hasPlaces} projects={projects} today={todayInDhaka()} />}
         />
         <main className="mx-auto w-full max-w-3xl flex-1 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:px-6 md:py-10">
           {children}

@@ -1,10 +1,12 @@
 "use client";
 
-import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, Paperclip, Scale } from "lucide-react";
+import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, HandCoins, Paperclip, Scale } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { FormError } from "@/components/form-error";
 import { toast } from "@/components/toast";
+import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { useSubmit } from "@/components/use-submit";
 import { friendlyDate } from "@/lib/dates";
@@ -13,7 +15,7 @@ import { formatTaka } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { deleteEntry } from "./actions";
 import { type EntryDraft, EntryForm } from "./entry-form";
-import type { Account, Category, MoneyChoices, Transaction } from "./types";
+import { type Account, type Category, isIncoming, type MoneyChoices, type Transaction, TYPE_NAMES } from "./types";
 
 type EntryListProps = {
   transactions: Transaction[];
@@ -60,16 +62,21 @@ export function EntryList({ transactions, accounts, categories, choices, today }
           <h3 className="mb-1.5 px-4 font-medium text-muted-foreground md:px-0">{friendlyDate(date, today)}</h3>
           <ul className="khata">
             {entries.map((t) => {
-              const incoming = t.type === "income" || t.type === "adjustment_in";
+              const incoming = isIncoming(t.type);
               const transfer = t.type === "transfer_out";
-              const adjustment = t.type.startsWith("adjustment");
-              const Icon = transfer ? ArrowRightLeft : adjustment ? Scale : incoming ? ArrowDownLeft : ArrowUpRight;
+              const Icon = transfer
+                ? ArrowRightLeft
+                : t.type.startsWith("adjustment")
+                  ? Scale
+                  : t.type.startsWith("loan")
+                    ? HandCoins
+                    : incoming
+                      ? ArrowDownLeft
+                      : ArrowUpRight;
               const account = accountName.get(t.account_id);
               const title = transfer
                 ? `${account} থেকে ${accountName.get(otherSide.get(t.transfer_id) ?? "")}`
-                : adjustment
-                  ? "Balance মেলানো"
-                  : (t.category_id && categoryName.get(t.category_id)) || (incoming ? "আয়" : "ব্যয়");
+                : (t.category_id && categoryName.get(t.category_id)) || TYPE_NAMES[t.type];
               const detail = [!transfer && account, t.note].filter(Boolean).join(", ");
               return (
                 <li key={t.id}>
@@ -100,10 +107,20 @@ export function EntryList({ transactions, accounts, categories, choices, today }
 
       <Sheet open={Boolean(opened)} onOpenChange={(open) => !open && setOpened(undefined)}>
         {opened && (
-          <SheetContent title={opened.type.startsWith("adjustment") ? "Balance মেলানো" : "Entry বদলান"}>
+          <SheetContent title={/^(adjustment|loan)/.test(opened.type) ? TYPE_NAMES[opened.type] : "Entry বদলান"}>
             <div className="mt-4">
               {opened.type.startsWith("adjustment") ? (
                 <DeleteAdjustment entry={opened} onDone={() => setOpened(undefined)} />
+              ) : opened.type.startsWith("loan") ? (
+                <div className="space-y-4">
+                  <p>
+                    {[opened.note, formatTaka(opened.amount_minor), friendlyDate(opened.occurred_on, today)].filter(Boolean).join(", ")}।
+                    বদলাতে বা মুছতে দেনা-পাওনার page-এ যান, তাহলে দুই জায়গার হিসাব মিলে থাকবে।
+                  </p>
+                  <Button asChild className="w-full">
+                    <Link href="/loans">দেনা-পাওনা খুলুন</Link>
+                  </Button>
+                </div>
               ) : (
                 <EntryForm
                   choices={choicesFor(opened)}
