@@ -13,6 +13,8 @@ const TYPES: Record<TransactionType, string> = {
   transfer_out: "Transfer out",
   adjustment_in: "Adjustment in",
   adjustment_out: "Adjustment out",
+  loan_in: "Loan in",
+  loan_out: "Loan out",
 };
 
 export async function GET() {

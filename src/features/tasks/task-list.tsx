@@ -4,27 +4,36 @@ import { Check, Repeat } from "lucide-react";
 import { type PointerEvent, useRef, useState, useTransition } from "react";
 import { toast } from "@/components/toast";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
-import { friendlyDate } from "@/lib/dates";
+import type { Project } from "@/features/projects/types";
+import { clockText, friendlyDate } from "@/lib/dates";
 import { toBanglaDigits } from "@/lib/digits";
 import { cn } from "@/lib/utils";
 import { setTaskDone } from "./actions";
 import { TaskForm } from "./task-form";
 import { REPEATS, type Task } from "./types";
 
-export function TaskList({ tasks, today }: { tasks: Task[]; today: string }) {
+type TaskListProps = { tasks: Task[]; projects: Project[]; today: string };
+
+export function TaskList({ tasks, projects, today }: TaskListProps) {
   const [opened, setOpened] = useState<Task>();
   return (
     <>
       <ul className="khata overflow-hidden">
         {tasks.map((task) => (
-          <TaskRow key={task.id} task={task} today={today} onOpen={() => setOpened(task)} />
+          <TaskRow
+            key={task.id}
+            task={task}
+            project={projects.find((project) => project.id === task.project_id)?.name}
+            today={today}
+            onOpen={() => setOpened(task)}
+          />
         ))}
       </ul>
       <Sheet open={Boolean(opened)} onOpenChange={(open) => !open && setOpened(undefined)}>
         {opened && (
           <SheetContent title="Task বদলান">
             <div className="mt-4">
-              <TaskForm today={today} task={opened} onDone={() => setOpened(undefined)} />
+              <TaskForm today={today} projects={projects} task={opened} onDone={() => setOpened(undefined)} />
             </div>
           </SheetContent>
         )}
@@ -35,7 +44,9 @@ export function TaskList({ tasks, today }: { tasks: Task[]; today: string }) {
 
 const SWIPE_TO_FINISH = 96;
 
-function TaskRow({ task, today, onOpen }: { task: Task; today: string; onOpen: () => void }) {
+type TaskRowProps = { task: Task; project?: string; today: string; onOpen: () => void };
+
+function TaskRow({ task, project, today, onOpen }: TaskRowProps) {
   const [pending, startTransition] = useTransition();
   const [ticked, setTicked] = useState(false);
   const done = task.done_at !== null;
@@ -87,7 +98,8 @@ function TaskRow({ task, today, onOpen }: { task: Task; today: string; onOpen: (
 
   const details = [
     task.due_on && friendlyDate(task.due_on, today),
-    task.due_time && toBanglaDigits(clock(task.due_time)),
+    task.due_time && clockText(task.due_time),
+    project,
     task.subtasks.length > 0 &&
       `ধাপ ${toBanglaDigits(task.subtasks.filter((item) => item.done).length)}/${toBanglaDigits(task.subtasks.length)}`,
   ].filter(Boolean);
@@ -133,9 +145,11 @@ function TaskRow({ task, today, onOpen }: { task: Task; today: string; onOpen: (
           {task.priority === 1 && !done && <span className="text-sm font-medium text-destructive"> জরুরি</span>}
         </span>
         {(details.length > 0 || task.repeat_rule) && (
-          <span className={cn("flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground", late && "text-destructive")}>
-            {details.map((text) => (
-              <span key={String(text)}>{text}</span>
+          <span className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+            {details.map((text, i) => (
+              <span key={String(text)} className={cn(late && i === 0 && "text-destructive")}>
+                {text}
+              </span>
             ))}
             {task.repeat_rule && (
               <span className="inline-flex items-center gap-1">
@@ -148,10 +162,4 @@ function TaskRow({ task, today, onOpen }: { task: Task; today: string; onOpen: (
       </button>
     </li>
   );
-}
-
-/** "17:05:00" gives "5:05 PM". */
-function clock(time: string) {
-  const [hour, minute] = time.split(":").map(Number);
-  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`;
 }

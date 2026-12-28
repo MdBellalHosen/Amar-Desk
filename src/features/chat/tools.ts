@@ -94,7 +94,7 @@ export const TOOLS: Record<string, Tool> = {
 
   find_money_entries: tool(
     "money",
-    "Single income and expense entries between two days, newest first, at most 20. `text` searches in category, account and note.",
+    "Single entries between two days, newest first, at most 20. `text` searches in category, account and note. Types loan_in and loan_out are lent or borrowed money: neither income nor expense.",
     z.strictObject({ from: date, to: date, text: z.string().max(100).optional() }),
     async ({ from, to, text }) => {
       const [entries, categories, accounts] = await Promise.all([getAllTransactions(from, to), getCategories(), getAccounts()]);

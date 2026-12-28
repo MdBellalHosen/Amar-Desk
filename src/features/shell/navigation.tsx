@@ -10,7 +10,7 @@ type Tab = { href: string; label: string; icon: LucideIcon; /** Pages that belon
 
 const BEFORE: Tab[] = [
   { href: "/", label: "Home", icon: House },
-  { href: "/money", label: "Money", icon: Wallet, also: ["/analytics"] },
+  { href: "/money", label: "Money", icon: Wallet, also: ["/analytics", "/budget", "/loans"] },
 ];
 const AFTER: Tab[] = [
   { href: "/chat", label: "Chat", icon: MessageCircle },
@@ -18,7 +18,20 @@ const AFTER: Tab[] = [
     href: "/more",
     label: "More",
     icon: Menu,
-    also: ["/tasks", "/bills", "/attendance", "/vault", "/documents", "/notes", "/backup", "/settings", "/search"],
+    also: [
+      "/calendar",
+      "/tasks",
+      "/projects",
+      "/bills",
+      "/expiry",
+      "/attendance",
+      "/vault",
+      "/documents",
+      "/notes",
+      "/backup",
+      "/settings",
+      "/search",
+    ],
   },
 ];
 

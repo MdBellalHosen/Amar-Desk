@@ -2,6 +2,7 @@ import "server-only";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { dueText } from "@/features/bills/types";
+import { expiryText } from "@/features/expiry/types";
 import { todayInDhaka } from "@/lib/dates";
 import { toBanglaDigits } from "@/lib/digits";
 import { type Device, type PushMessage, sendPush } from "@/lib/push/send";
@@ -42,7 +43,27 @@ async function sendToAll(supabase: SupabaseClient, devices: (Device & { id: stri
 const getDevices = (supabase: SupabaseClient) =>
   check<Device & { id: string }>(supabase.from("push_subscriptions").select("id,endpoint,p256dh,auth"));
 
-type Due = { id: string; source_type: "task" | "bill"; title: string; due_on: string };
+type Due = {
+  id: string;
+  source_type: "task" | "bill" | "loan" | "expiry" | "document";
+  /** Null for a locked document: the database does not know its name either. */
+  title: string | null;
+  due_on: string;
+};
+
+export function reminderText({ source_type, title, due_on }: Omit<Due, "id">, today: string): Omit<PushMessage, "tag"> {
+  switch (source_type) {
+    case "task":
+      return { title: title ?? "", body: "এখন সময় হয়েছে।", url: "/tasks" };
+    case "bill":
+      return { title: `Bill: ${title}`, body: `${dueText(due_on, today)}।`, url: "/bills" };
+    case "loan":
+      return { title: `দেনা-পাওনা: ${title}`, body: `${dueText(due_on, today)}।`, url: "/loans" };
+    case "expiry":
+    case "document":
+      return { title: `মেয়াদ: ${title ?? "একটা locked document"}`, body: `${expiryText(due_on, today)}।`, url: "/expiry" };
+  }
+}
 
 export async function sendReminders(supabase: SupabaseClient): Promise<number> {
   const devices = await getDevices(supabase);
@@ -51,11 +72,7 @@ export async function sendReminders(supabase: SupabaseClient): Promise<number> {
   const due = await check<Due>(supabase.rpc("claim_reminders"));
   const failed: string[] = [];
   for (const item of due) {
-    const message =
-      item.source_type === "bill"
-        ? { title: `Bill: ${item.title}`, body: `${dueText(item.due_on, today)}।`, url: "/bills" }
-        : { title: item.title, body: "এখন সময় হয়েছে।", url: "/tasks" };
-    if (!(await sendToAll(supabase, devices, { ...message, tag: item.id }))) failed.push(item.id);
+    if (!(await sendToAll(supabase, devices, { ...reminderText(item, today), tag: item.id }))) failed.push(item.id);
   }
   if (failed.length > 0) await check(supabase.rpc("release_reminders", { ids: failed }));
   return due.length - failed.length;

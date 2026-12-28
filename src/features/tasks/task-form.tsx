@@ -12,15 +12,24 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useSubmit } from "@/components/use-submit";
+import type { Project } from "@/features/projects/types";
 import { addDays } from "@/lib/dates";
 import { toBanglaDigits } from "@/lib/digits";
 import { deleteTask, saveTask, type TaskInput } from "./actions";
 import { PRIORITIES, REPEATS, type Task } from "./types";
 
-type TaskFormProps = { today: string; task?: Task; onDone: () => void };
+type TaskFormProps = {
+  today: string;
+  projects: Project[];
+  task?: Task;
+  /** A new task that starts on this project's board. */
+  projectId?: string;
+  onDone: () => void;
+};
 
-export function TaskForm({ today, task, onDone }: TaskFormProps) {
-  const [dueOn, setDueOn] = useState(task ? (task.due_on ?? "") : today);
+export function TaskForm({ today, projects, task, projectId, onDone }: TaskFormProps) {
+  const inProject = task?.project_id ?? projectId ?? "";
+  const [dueOn, setDueOn] = useState(task ? (task.due_on ?? "") : projectId ? "" : today);
   const [priority, setPriority] = useState<TaskInput["priority"]>(task ? `${task.priority}` : "2");
   const [subtasks, setSubtasks] = useState(task?.subtasks ?? []);
   const [showMore, setShowMore] = useState(Boolean(task));
@@ -45,6 +54,7 @@ export function TaskForm({ today, task, onDone }: TaskFormProps) {
       due_time: text("due_time"),
       repeat_rule: text("repeat_rule") as TaskInput["repeat_rule"],
       note: text("note"),
+      project_id: showMore ? text("project_id") : inProject,
       subtasks,
     });
   }
@@ -94,6 +104,22 @@ export function TaskForm({ today, task, onDone }: TaskFormProps) {
               </Select>
             )}
           </Field>
+          {projects.length > 0 && (
+            <Field label="Project">
+              {(id) => (
+                <Select id={id} name="project_id" defaultValue={inProject}>
+                  <option value="">কোনোটার নয়</option>
+                  {projects
+                    .filter((project) => !project.archived_at || project.id === inProject)
+                    .map((project) => (
+                      <option key={project.id} value={project.id}>
+                        {project.name}
+                      </option>
+                    ))}
+                </Select>
+              )}
+            </Field>
+          )}
           <fieldset>
             <legend className="mb-1.5 font-medium">ছোট ছোট ধাপ</legend>
             <ul className="space-y-2">

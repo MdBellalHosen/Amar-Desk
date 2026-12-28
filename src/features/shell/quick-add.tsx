@@ -10,9 +10,10 @@ import { MarkSlot } from "@/features/attendance/mark-slot";
 import type { Slot } from "@/features/attendance/types";
 import { EntryForm } from "@/features/money/entry-form";
 import type { MoneyChoices } from "@/features/money/types";
+import type { Project } from "@/features/projects/types";
 import { TaskForm } from "@/features/tasks/task-form";
 
-type QuickAddProps = { money: MoneyChoices; slots: Slot[]; hasPlaces: boolean; today: string };
+type QuickAddProps = { money: MoneyChoices; slots: Slot[]; hasPlaces: boolean; projects: Project[]; today: string };
 
 const TABS = [
   { value: "money", label: "টাকা" },
@@ -21,7 +22,7 @@ const TABS = [
 ] as const;
 
 /** The + button. Opens on money with the keyboard ready: amount, category, save (PRD goal 1). */
-export function QuickAdd({ money, slots, hasPlaces, today }: QuickAddProps) {
+export function QuickAdd({ money, slots, hasPlaces, projects, today }: QuickAddProps) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<(typeof TABS)[number]["value"]>("money");
   const close = () => setOpen(false);
@@ -69,7 +70,7 @@ export function QuickAdd({ money, slots, hasPlaces, today }: QuickAddProps) {
               আগে class বা office যোগ করে routine দিন।
             </GoTo>
           ))}
-        {tab === "task" && <TaskForm today={today} onDone={close} />}
+        {tab === "task" && <TaskForm today={today} projects={projects} onDone={close} />}
       </SheetContent>
     </Sheet>
   );

@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { getAccounts, getAllTransactions, getCategories } from "@/features/money/queries";
+import { type TransactionType, TYPE_NAMES } from "@/features/money/types";
 import { requireAdmin } from "@/lib/auth/session";
 import { isDate } from "@/lib/dates";
 
@@ -12,7 +13,7 @@ const filterInput = z.strictObject({
   categoryIds: z.array(z.uuid().nullable()).max(500).optional(),
 });
 export type EntryFilter = z.input<typeof filterInput>;
-export type FoundEntry = { id: string; title: string; detail: string; type: string; amount_minor: number; occurred_on: string };
+export type FoundEntry = { id: string; title: string; detail: string; type: TransactionType; amount_minor: number; occurred_on: string };
 
 /** The entries behind one bar, slice or day of a chart. */
 export async function findEntries(input: EntryFilter): Promise<FoundEntry[]> {
@@ -30,7 +31,7 @@ export async function findEntries(input: EntryFilter): Promise<FoundEntry[]> {
     .slice(0, 300)
     .map((t) => ({
       id: t.id,
-      title: categoryName.get(t.category_id ?? "") ?? { income: "আয়", expense: "ব্যয়" }[t.type as "income" | "expense"] ?? "Balance মেলানো",
+      title: categoryName.get(t.category_id ?? "") ?? TYPE_NAMES[t.type],
       detail: [accountName.get(t.account_id), t.note].filter(Boolean).join(", "),
       type: t.type,
       amount_minor: t.amount_minor,

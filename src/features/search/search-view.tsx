@@ -2,13 +2,16 @@
 
 import {
   CalendarCheck,
+  CalendarClock,
   ChevronRight,
   FileText,
+  HandCoins,
   KeyRound,
   ListChecks,
   Lock,
   type LucideIcon,
   ReceiptText,
+  SquareKanban,
   StickyNote,
   Wallet,
 } from "lucide-react";
@@ -17,6 +20,8 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { type Direction, LOAN_SIDE } from "@/features/loans/types";
+import { isIncoming, type TransactionType, TYPE_NAMES } from "@/features/money/types";
 import type { VaultKeys } from "@/features/vault/types";
 import { UnlockForm } from "@/features/vault/unlock-form";
 import { useVault } from "@/features/vault/vault-provider";
@@ -34,18 +39,13 @@ const KINDS: Record<SearchHit["kind"], { name: string; icon: LucideIcon }> = {
   transaction: { name: "টাকা", icon: Wallet },
   task: { name: "Tasks", icon: ListChecks },
   bill: { name: "Bills", icon: ReceiptText },
+  loan: { name: "দেনা-পাওনা", icon: HandCoins },
+  project: { name: "Projects", icon: SquareKanban },
+  expiry: { name: "মেয়াদ", icon: CalendarClock },
   note: { name: "Notes", icon: StickyNote },
   document: { name: "Documents", icon: FileText },
   place: { name: "Attendance", icon: CalendarCheck },
 };
-const TYPE_NAMES: Record<string, string> = {
-  income: "আয়",
-  expense: "ব্যয়",
-  transfer_out: "Transfer",
-  adjustment_in: "Balance মেলানো",
-  adjustment_out: "Balance মেলানো",
-};
-
 function toResult(hit: SearchHit, today: string): Result {
   const base = { key: `${hit.kind}/${hit.id}`, icon: KINDS[hit.kind].icon };
   const date = hit.happened_on ? friendlyDate(hit.happened_on, today) : "";
@@ -54,7 +54,7 @@ function toResult(hit: SearchHit, today: string): Result {
       const [text, type, amount] = (hit.detail ?? "").split(/\|(?=[a-z_]+\|\d+$)|\|(?=\d+$)/);
       return {
         ...base,
-        title: `${TYPE_NAMES[hit.title] ?? hit.title} ${type === "income" ? "+" : ""}${formatTaka(Number(amount))}`,
+        title: `${TYPE_NAMES[hit.title as TransactionType] ?? hit.title} ${isIncoming(type as TransactionType) ? "+" : ""}${formatTaka(Number(amount))}`,
         detail: [date, text].filter(Boolean).join(", "),
         href: `/money?month=${monthOf(hit.happened_on!)}`,
       };
@@ -75,6 +75,15 @@ function toResult(hit: SearchHit, today: string): Result {
       return { ...base, title: hit.title, detail: hit.detail ?? "", href: `/documents/${hit.id}` };
     case "bill":
       return { ...base, title: hit.title, detail: `${formatTaka(Number(hit.detail))}, পরেরটা ${date}`, href: "/bills" };
+    case "loan": {
+      const [direction, left] = (hit.detail ?? "").split("|");
+      const state = Number(left) === 0 ? "শোধ হয়েছে" : `${LOAN_SIDE[direction as Direction]} ${formatTaka(Number(left))}`;
+      return { ...base, title: hit.title, detail: state, href: "/loans" };
+    }
+    case "project":
+      return { ...base, title: hit.title, detail: hit.detail ?? "", href: `/projects/${hit.id}` };
+    case "expiry":
+      return { ...base, title: hit.title, detail: `মেয়াদ ${date}`, href: "/expiry" };
     case "place":
       return { ...base, title: hit.title, detail: "", href: `/attendance/${hit.id}` };
   }

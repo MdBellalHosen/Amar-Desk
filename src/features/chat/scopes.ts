@@ -1,6 +1,6 @@
 /** What the AI may look at. Each one is off until the Admin turns it on (PRD M02). */
 export const SCOPES = {
-  money: { name: "Balance", sends: "Account-এর নাম ও balance, আয়, ব্যয়, category আর note" },
+  money: { name: "Balance", sends: "Account-এর নাম ও balance, আয়, ব্যয়, category আর note। ধারের entry-তে মানুষটার নামও থাকে" },
   attendance: { name: "Attendance", sends: "Class-এর নাম, হাজিরা ও হার" },
   tasks: { name: "Tasks", sends: "কাজের নাম, তারিখ ও সময়" },
   bills: { name: "Bills", sends: "Bill-এর নাম, টাকা ও শেষ তারিখ" },

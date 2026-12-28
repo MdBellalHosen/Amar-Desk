@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PageTitle } from "@/components/page-title";
 import { ViewTabs } from "@/components/view-tabs";
+import { getProjects } from "@/features/projects/queries";
 import { getDoneTasks, getOpenTasks } from "@/features/tasks/queries";
 import { TaskList } from "@/features/tasks/task-list";
 import { requireAdmin } from "@/lib/auth/session";
@@ -20,7 +21,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const view = asked === "upcoming" || asked === "done" ? asked : "today";
   const today = todayInDhaka();
 
-  const [open, done] = await Promise.all([getOpenTasks(), view === "done" ? getDoneTasks() : []]);
+  const [open, projects, done] = await Promise.all([getOpenTasks(), getProjects(), view === "done" ? getDoneTasks() : []]);
   // Late tasks belong to today. Tasks without a date wait at the end of Upcoming.
   const dueNow = open.filter((task) => task.due_on !== null && task.due_on <= today);
   const later = open.filter((task) => task.due_on === null || task.due_on > today);
@@ -39,7 +40,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         ]}
       />
       {tasks.length > 0 ? (
-        <TaskList tasks={tasks} today={today} />
+        <TaskList tasks={tasks} projects={projects} today={today} />
       ) : (
         <p className="px-4 text-muted-foreground md:px-0">{EMPTY[view]}</p>
       )}
