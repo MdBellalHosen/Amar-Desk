@@ -53,11 +53,13 @@ npm install
 
 ```bash
 npx supabase login
-npx supabase link --project-ref YOUR_PROJECT_REF
-npx supabase db push
+npx supabase link YOUR_PROJECT_REF
+npm run db:push
 ```
 
-   নতুন version নামানোর পর প্রতিবার `npx supabase db push` আবার চালান, তাতে শুধু নতুন table যোগ হয়।
+   `YOUR_PROJECT_REF` হলো dashboard-এর ঠিকানায় `/project/`-এর পরের ২০ অক্ষর। `link` একবারই লাগে।
+
+   নতুন version নামানোর পর প্রতিবার `npm run db:push` আবার চালান, তাতে শুধু নতুন table যোগ হয়। এর বদলে শুধু `npx supabase db push` লিখলে CLI নিজের computer-এর database খোঁজে, আসল project-এ যায় না।
 
 6. SQL Editor-এ একবার চালিয়ে নিজেকে একমাত্র Admin করুন:
 
@@ -67,6 +69,23 @@ select id from auth.users where email = 'your-email@example.com';
 ```
 
 বাকি module-এর table পরে আলাদা migration-এ আসবে, একই policy দিয়ে।
+
+### 2ক. অথবা নিজের PC-তে, Docker দিয়ে
+
+শুধু নিজের computer-এ চালিয়ে দেখতে চাইলে Supabase account লাগে না। Docker Desktop খুলে:
+
+```bash
+npx supabase start    # প্রথমবার বড় download, পরে দ্রুত। Table-গুলো নিজে থেকে বসে
+npx supabase status   # URL ও Publishable key আবার দেখতে
+```
+
+1. `npm run keys` চালান। এটা `.env.local` বানিয়ে Supabase-এর ঠিকানা আর সব key নিজে বসিয়ে দেয়। শুধু Groq key হাতে বসাতে হয়।
+2. `http://127.0.0.1:54323` খুলে Authentication → Users থেকে নিজের user যোগ করুন (password অন্তত ১২ অক্ষর), তারপর SQL Editor-এ ২ নম্বর ধাপের `app_owner`-এর SQL চালান। Sign-up আগে থেকেই বন্ধ।
+3. নতুন version নামানোর পর `npx supabase db push` চালান। এখানে `--remote` লাগবে না।
+
+PC-তে notification দেখতে `npm run dev`-এর বদলে `npm run build` তারপর `npm start` চালান, আর Chrome-এ Settings থেকে চালু করুন। `npm run dev`-এ notification কাজ করে না।
+
+`npx supabase stop` করলে data থেকে যায়। `npx supabase db reset` সব data মুছে ফেলে। এই data শুধু ওই PC-তে থাকে, iPhone থেকে খোলা যায় না। রোজকার ব্যবহারের জন্য উপরের ২ নম্বর ধাপ আর Vercel লাগবে।
 
 ### 3. Environment variables
 
@@ -88,8 +107,7 @@ cp .env.example .env.local
 Key বানানো:
 
 ```bash
-npx web-push generate-vapid-keys   # VAPID key জোড়া
-openssl rand -hex 32               # CRON_SECRET
+npm run keys   # VAPID key তিনটা ও CRON_SECRET বানিয়ে .env.local-এ বসায়, কিছু দেখায় না
 ```
 
 Groq key নিন [console.groq.com](https://console.groq.com) থেকে, আর সেখানকার Data Controls-এ **Zero Data Retention** চালু করুন। Card দেবেন না, free plan-ই যথেষ্ট।
