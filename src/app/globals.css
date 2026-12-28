@@ -219,6 +219,15 @@
   }
 }
 
+/* lock-watcher.tsx: what the phone's app switcher shows while the Face ID lock is on. */
+html[data-covered]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  background: var(--cover);
+}
+
 @keyframes page-enter {
   from {
     opacity: 0;

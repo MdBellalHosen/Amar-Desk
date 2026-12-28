@@ -1,14 +1,18 @@
 import "server-only";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { isLocked } from "./lock";
 import type { Access } from "./routes";
 
 export const getAccess = cache(async (): Promise<Access> => {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims) return "none";
-  return data.claims.aal === "aal2" ? "aal2" : "aal1";
+  if (data.claims.aal !== "aal2") return "aal1";
+  // Having just left the app closes it for visits only, and src/proxy.ts sees those first.
+  return isLocked(await cookies(), "action") ? "locked" : "aal2";
 });
 
 export type SessionStatus = {
@@ -29,6 +33,7 @@ export async function requireAal2() {
   const access = await getAccess();
   if (access === "none") redirect("/login");
   if (access === "aal1") redirect("/verify");
+  if (access === "locked") redirect("/lock");
 }
 
 /** The one Admin, with 2FA, after setup. Call it in every page under (app): layouts do not rerun. */

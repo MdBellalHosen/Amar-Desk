@@ -10,6 +10,8 @@ export const ACTIVITIES = {
   authenticator_added: "Authenticator যোগ",
   authenticator_removed: "Authenticator বাদ",
   others_signed_out: "অন্য device থেকে logout",
+  lock_on: "Face ID lock চালু",
+  lock_off: "Face ID lock বন্ধ",
   vault_opened: "Vault খোলা",
   master_password_changed: "Master password বদল",
   passkey_added: "Vault-এ Face ID চালু",

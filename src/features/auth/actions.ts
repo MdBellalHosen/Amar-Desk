@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { logActivity } from "@/features/activity/log";
+import { openTheLock } from "@/lib/auth/lock";
 import { getAccess, getSessionStatus, listAuthenticators, requireAal2, requireAdmin } from "@/lib/auth/session";
 import { masterKeySchema, recoveryKeySchema } from "@/lib/crypto/wrapped-key-schema";
 import { toLatinDigits } from "@/lib/digits";
@@ -69,6 +70,8 @@ export async function verifyLogin(_state: FormState, form: FormData): Promise<Fo
   if ((await getAccess()) === "none") redirect("/login");
   const result = await checkCode(form);
   if (result.error) return result;
+  // Password and 2FA prove more than a face, so they open the Face ID lock as well.
+  openTheLock(await cookies());
 
   // Bring this device's theme in line with the saved one.
   const supabase = await createClient();
