@@ -7,19 +7,22 @@ import type { VaultKeys, VaultRow } from "./types";
 
 const PAGE = 1000; // the most Supabase returns at once
 
-/** Ciphertext and public parameters. Useless without the master password or the recovery key. */
+type KeyRow = WrappedKey & { id: string; type: "master" | "recovery" | "passkey"; label: string | null; created_at: string };
+
+/** Ciphertext and public parameters. Useless without the master password, the recovery key or a passkey. */
 export const getVaultKeys = cache(async (): Promise<VaultKeys> => {
   const supabase = await createClient();
-  const keys = await rows<{ type: string } & WrappedKey>(
-    supabase.from("vault_keys").select("type,salt,kdf_params,wrapped_key,iv").in("type", ["master", "recovery"]),
+  const keys = await rows<KeyRow>(
+    supabase.from("vault_keys").select("id,type,label,created_at,salt,kdf_params,wrapped_key,iv").order("created_at"),
   );
-  const only = (type: string) => {
+  const only = (type: KeyRow["type"]) => {
     const found = keys.find((key) => key.type === type);
     if (!found) throw new Error(`Vault key is missing: ${type}`);
     const { salt, kdf_params, wrapped_key, iv } = found;
     return { salt, kdf_params, wrapped_key, iv };
   };
-  return { master: only("master"), recovery: only("recovery") } as VaultKeys;
+  const passkeys = keys.filter((key) => key.type === "passkey");
+  return { master: only("master"), recovery: only("recovery"), passkeys } as VaultKeys;
 });
 
 export async function getVaultRows(): Promise<VaultRow[]> {

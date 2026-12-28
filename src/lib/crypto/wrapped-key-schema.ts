@@ -23,5 +23,13 @@ export const masterKeySchema = wrappedKey(
 export const recoveryKeySchema = wrappedKey(
   z.strictObject({ kdf: z.literal("hkdf-sha256"), v: z.literal(1) }),
 );
+export const passkeyKeySchema = wrappedKey(
+  z.strictObject({
+    kdf: z.literal("webauthn-prf-hkdf-sha256"),
+    v: z.literal(1),
+    credential_id: z.base64().min(16).max(1400),
+    rp_id: z.string().min(1).max(253),
+  }),
+);
 export const sealedTextSchema = (maxLength: number) =>
   z.strictObject({ ciphertext: z.base64().min(24).max(maxLength), iv: z.base64().length(16) });

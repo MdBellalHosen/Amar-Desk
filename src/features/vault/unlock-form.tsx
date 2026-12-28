@@ -8,13 +8,12 @@ import { toast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { isWrongKey } from "@/lib/crypto/aead";
 import { isAcceptablePassword } from "@/lib/password-rules";
 import { replaceMasterKey, reportVaultOpened } from "./actions";
+import { PasskeyUnlock, usePasskeysHere } from "./passkey-unlock";
 import type { VaultKeys } from "./types";
 import { useVault } from "./vault-provider";
-
-/** Web Crypto reports a wrong key this way. Anything else is a real problem, not a wrong password. */
-const isWrongKey = (error: unknown) => error instanceof DOMException && error.name === "OperationError";
 
 const NOT_NOW = "Vault খোলা গেল না। Internet দেখে আবার চেষ্টা করুন।";
 
@@ -26,12 +25,16 @@ export function UnlockForm({ keys }: { keys: VaultKeys }) {
   return forgot ? (
     <RecoveryForm keys={keys} onBack={() => setForgot(false)} />
   ) : (
-    <MasterForm keys={keys} onForgot={() => setForgot(true)} />
+    <>
+      <PasskeyUnlock passkeys={keys.passkeys} />
+      <MasterForm keys={keys} onForgot={() => setForgot(true)} />
+    </>
   );
 }
 
 function MasterForm({ keys, onForgot }: { keys: VaultKeys; onForgot: () => void }) {
   const vault = useVault();
+  const hasPasskey = usePasskeysHere(keys.passkeys).length > 0;
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
@@ -57,13 +60,13 @@ function MasterForm({ keys, onForgot }: { keys: VaultKeys; onForgot: () => void 
         label="Master password"
         autoComplete="off"
         data-1p-ignore
-        autoFocus
+        autoFocus={keys.passkeys.length === 0} // the keyboard would cover the Face ID button
         required
         value={password}
         onChange={(event) => setPassword(event.target.value)}
       />
       <FormError>{error}</FormError>
-      <Button type="submit" className="w-full" disabled={pending}>
+      <Button type="submit" variant={hasPasskey ? "outline" : "default"} className="w-full" disabled={pending}>
         {pending ? "খোলা হচ্ছে…" : "Vault খুলুন"}
       </Button>
       <Button variant="ghost" className="w-full" disabled={pending} onClick={onForgot}>

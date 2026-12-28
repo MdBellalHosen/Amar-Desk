@@ -12,6 +12,8 @@ export const ACTIVITIES = {
   others_signed_out: "অন্য device থেকে logout",
   vault_opened: "Vault খোলা",
   master_password_changed: "Master password বদল",
+  passkey_added: "Vault-এ Face ID চালু",
+  passkey_removed: "Vault-এর Face ID বাদ",
   vault_item_deleted: "Vault থেকে password মোছা",
   document_deleted: "Document স্থায়ীভাবে মোছা",
   backup_saved: "Backup নামানো",

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { logActivity } from "@/features/activity/log";
 import { requireAdmin } from "@/lib/auth/session";
-import { masterKeySchema, sealedTextSchema } from "@/lib/crypto/wrapped-key-schema";
+import { masterKeySchema, passkeyKeySchema, sealedTextSchema } from "@/lib/crypto/wrapped-key-schema";
 import { type ActionResult, SAVE_FAILED } from "@/lib/query";
 import { createClient } from "@/lib/supabase/server";
 
@@ -62,6 +62,32 @@ export async function replaceMasterKey(input: z.input<typeof masterKeySchema>): 
     .select("id");
   if (error || data.length !== 1) return { error: SAVE_FAILED };
   await logActivity("master_password_changed");
+  revalidatePath("/", "layout");
+  return {};
+}
+
+const passkeyInput = passkeyKeySchema.extend({ label: z.string().trim().min(1).max(60) });
+
+/** One more way to open the same vault. The master password and the recovery key keep working. */
+export async function savePasskey(input: z.input<typeof passkeyInput>): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = passkeyInput.safeParse(input);
+  if (!parsed.success) return { error: SAVE_FAILED };
+  const supabase = await createClient();
+  const { error } = await supabase.from("vault_keys").insert({ type: "passkey", ...parsed.data });
+  if (error) return { error: SAVE_FAILED };
+  await logActivity("passkey_added");
+  revalidatePath("/", "layout");
+  return {};
+}
+
+/** Only passkeys: the master and the recovery key can never be deleted from here. */
+export async function deletePasskey(input: { id: string }): Promise<ActionResult> {
+  await requireAdmin();
+  const supabase = await createClient();
+  const { error } = await supabase.from("vault_keys").delete().eq("type", "passkey").eq("id", z.uuid().parse(input.id));
+  if (error) return { error: SAVE_FAILED };
+  await logActivity("passkey_removed");
   revalidatePath("/", "layout");
   return {};
 }

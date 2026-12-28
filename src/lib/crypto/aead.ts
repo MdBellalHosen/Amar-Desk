@@ -30,3 +30,6 @@ export async function open(key: CryptoKey, sealed: Sealed, context: string): Pro
   );
   return new Uint8Array(plaintext);
 }
+
+/** Web Crypto reports a wrong key this way. Anything else is a real problem, not a wrong password. */
+export const isWrongKey = (error: unknown) => error instanceof DOMException && error.name === "OperationError";
