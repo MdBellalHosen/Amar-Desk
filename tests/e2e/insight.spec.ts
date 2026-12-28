@@ -65,7 +65,7 @@ test("Analytics: chart, সংখ্যা, আর tap করলে তালি
 
   await page.getByRole("link", { name: "নিজে বাছুন" }).click();
   await page.getByLabel("শুরু").fill("2020-01-01");
-  await page.getByLabel("শেষ").fill("2020-01-31");
+  await page.getByLabel("শেষ", { exact: true }).fill("2020-01-31");
   await page.getByRole("button", { name: "দেখান" }).click();
   await expect(page.getByText("এই সময়ে কোনো খরচ নেই।")).toBeVisible();
 });
