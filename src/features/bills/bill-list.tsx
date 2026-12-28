@@ -1,7 +1,8 @@
 "use client";
 
-import { Plus, ReceiptText } from "lucide-react";
+import { ReceiptText } from "lucide-react";
 import { useState } from "react";
+import { AddSheet } from "@/components/add-sheet";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import type { MoneyChoices } from "@/features/money/types";
@@ -67,19 +68,9 @@ export function BillList({ bills, choices, today }: BillListProps) {
 }
 
 export function AddBill({ choices, today }: Omit<BillListProps, "bills">) {
-  const [open, setOpen] = useState(false);
   return (
-    <>
-      <Button className="w-full sm:w-auto" onClick={() => setOpen(true)}>
-        <Plus aria-hidden /> Bill যোগ করুন
-      </Button>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent title="নতুন bill">
-          <div className="mt-4">
-            <BillForm choices={choices} today={today} onDone={() => setOpen(false)} />
-          </div>
-        </SheetContent>
-      </Sheet>
-    </>
+    <AddSheet label="Bill যোগ করুন" title="নতুন bill">
+      {(close) => <BillForm choices={choices} today={today} onDone={close} />}
+    </AddSheet>
   );
 }

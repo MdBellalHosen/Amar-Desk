@@ -6,6 +6,7 @@ import { Choice } from "@/components/choice";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Field } from "@/components/field";
 import { FormError } from "@/components/form-error";
+import { formText } from "@/components/form-parts";
 import { toast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,11 +20,6 @@ import { type Direction, type Loan, LOAN_SIDE } from "./types";
 
 const SIDES = (["lent", "borrowed"] as const).map((value) => ({ value, label: LOAN_SIDE[value] }));
 type FormProps = { choices: MoneyChoices; today: string; onDone: () => void };
-const read = (event: FormEvent<HTMLFormElement>) => {
-  event.preventDefault();
-  const form = new FormData(event.currentTarget);
-  return (name: string) => String(form.get(name) ?? "");
-};
 
 export function LoanForm({ choices, today, loan, onDone }: FormProps & { loan?: Loan }) {
   const [direction, setDirection] = useState<Direction>(loan?.direction ?? "lent");
@@ -38,7 +34,7 @@ export function LoanForm({ choices, today, loan, onDone }: FormProps & { loan?: 
   const pending = saving.pending || deleting.pending;
 
   function submit(event: FormEvent<HTMLFormElement>) {
-    const text = read(event);
+    const text = formText(event);
     saving.submit({
       id: loan?.id,
       person: text("person"),
@@ -136,7 +132,7 @@ export function PayLoanForm({ choices, today, loan, onDone }: FormProps & { loan
     <form
       className="space-y-4"
       onSubmit={(event) => {
-        const text = read(event);
+        const text = formText(event);
         submit({ id: loan.id, amount: text("amount"), paid_on: text("paid_on"), account_id: text("account_id") });
       }}
     >

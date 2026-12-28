@@ -3,29 +3,16 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/session";
-import { noteInput } from "@/lib/form-input";
+import { noteInput, optionalLinkInput } from "@/lib/form-input";
 import { type ActionResult, SAVE_FAILED, saved } from "@/lib/query";
 import { createClient } from "@/lib/supabase/server";
-
-/** "github.com/me/app" is fine too. Only http and https links are ever saved. */
-const linkInput = z
-  .string()
-  .trim()
-  .max(490, "Link অনেক বড়।")
-  .transform((text, context) => {
-    if (!text) return null;
-    const url = URL.parse(/^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`);
-    if (url && /^https?:$/.test(url.protocol) && url.hostname.includes(".")) return url.href;
-    context.addIssue({ code: "custom", message: "Link ঠিক করে দিন, যেমন github.com/নাম/project।" });
-    return z.NEVER;
-  });
 
 const projectInput = z.strictObject({
   id: z.uuid().optional(),
   name: z.string().trim().min(1, "Project-এর নাম দিন।").max(80, "নাম ৮০ অক্ষরের মধ্যে লিখুন।"),
   note: noteInput(2000, "২০০০"),
-  repo_url: linkInput,
-  live_url: linkInput,
+  repo_url: optionalLinkInput(),
+  live_url: optionalLinkInput(),
 });
 
 export async function saveProject(input: z.input<typeof projectInput>): Promise<ActionResult> {
