@@ -12,7 +12,9 @@
     "typecheck": "tsc --noEmit",
     "db:push": "supabase db push --remote",
     "keys": "node scripts/make-keys.mjs",
+    "keys:online": "node scripts/make-keys.mjs --online",
     "check:supabase": "node --env-file-if-exists=.env.local scripts/check-supabase.mjs",
+    "check:online": "node --env-file-if-exists=.env.online scripts/check-supabase.mjs",
     "predev": "node scripts/copy-pdfjs-assets.mjs",
     "prebuild": "node scripts/copy-pdfjs-assets.mjs"
   },

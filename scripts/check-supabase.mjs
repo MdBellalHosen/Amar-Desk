@@ -1,13 +1,17 @@
 // Checks the real Supabase project against the first release tests in PRD section 10:
 // nobody can sign up, and without a login no table or file can be read.
-// Run: npm run check:supabase
+// Run: npm run check:supabase   for .env.local
+//      npm run check:online     for .env.online, before its values go to Vercel
+//      npm run check:online -- https://your-app.vercel.app   also checks the site itself
 
+const online = process.env.npm_lifecycle_event === "check:online";
+const file = online ? ".env.online" : ".env.local";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "");
 const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 if (!url || !key) {
   console.error(
-    ".env.local file-টা নেই, বা তাতে NEXT_PUBLIC_SUPABASE_URL ও NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY বসানো নেই।\n" +
-      "cp .env.example .env.local চালিয়ে মান দুটো বসান। কোথায় পাবেন: README, Setup-এর ২ ও ৩।",
+    `${file} file-টা নেই, বা তাতে NEXT_PUBLIC_SUPABASE_URL ও NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY বসানো নেই।\n` +
+      `npm run ${online ? "keys:online" : "keys"} চালান, তারপর মান দুটো বসান। কোথায় পাবেন: README, Setup-এর ২ ও ৩।`,
   );
   process.exit(1);
 }
@@ -93,5 +97,40 @@ try {
 } catch (error) {
   console.error(`Supabase-এ পৌঁছানো গেল না: ${error.cause?.code ?? error.message}. URL ঠিক কি না আর project paused কি না দেখুন।`);
   process.exit(1);
+}
+
+if (online) {
+  for (const name of ["SUPABASE_SECRET_KEY", "CRON_SECRET", "NEXT_PUBLIC_VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT", "GROQ_API_KEY"]) {
+    report(Boolean(process.env[name]), `${name} বসানো আছে`, `${file}-এ এটা খালি। npm run keys:online চালিয়ে দেখুন কী বাকি।`);
+  }
+  report(url.startsWith("https://"), "Supabase-এর ঠিকানা internet থেকে খোলে", "এটা এই computer-এর ঠিকানা। Dashboard থেকে আসলটা নিন।");
+}
+
+const site = process.argv[2]?.replace(/\/$/, "");
+if (site) {
+  if (!/^https:\/\/|^http:\/\/localhost(:|$)/.test(site)) {
+    console.error("Site-এর পুরো ঠিকানা দিন, https:// সহ।"); // the secret below must not travel in the open
+    process.exit(1);
+  }
+  try {
+    const visit = (path, options) => fetch(site + path, { redirect: "manual", ...options });
+    const login = await visit("/login");
+    const page = await login.text();
+    report(login.status === 200 && page.includes("Amar Desk"), "Login page খোলে", `Server বলেছে ${login.status}। Vercel-এর Logs দেখুন। 401 মানে Deployment Protection চালু।`);
+    report(/nonce-/.test(login.headers.get("content-security-policy") ?? ""), "Security header আছে", "src/proxy.ts চলছে না।");
+    const home = await visit("/");
+    report(home.headers.get("location")?.endsWith("/login") === true, "Login ছাড়া Home খোলে না", `Server বলেছে ${home.status}। Vercel-এ Supabase-এর URL ও key মিলিয়ে দেখুন।`);
+    const stranger = await visit("/api/cron/reminders", { method: "POST" });
+    report(stranger.status === 401, "Secret ছাড়া cron চলে না", `Server বলেছে ${stranger.status}।`);
+    // Sends only what is due anyway.
+    const cron = await visit("/api/cron/reminders", { method: "POST", headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } });
+    report(
+      cron.status === 200,
+      "ঠিক secret দিয়ে cron চলে",
+      cron.status === 401 ? "Vercel-এর CRON_SECRET আর এই file-এরটা এক নয়।" : "Vercel-এর SUPABASE_SECRET_KEY দেখুন, আর table বসানো কি না।",
+    );
+  } catch (error) {
+    report(false, "Site-এ পৌঁছানো যায়", `${error.cause?.code ?? error.message}। ঠিকানাটা ঠিক কি না দেখুন।`);
+  }
 }
 process.exit(failed ? 1 : 0);

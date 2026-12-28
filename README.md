@@ -45,10 +45,10 @@ npm install
 
 ### 2. Supabase
 
-1. নতুন project খুলুন। বাংলাদেশের কাছের region (যেমন Singapore বা Mumbai) বেছে নিন।
-2. Authentication settings-এ নতুন user sign-up **বন্ধ** করুন।
+1. নতুন project খুলুন। Region দিন **Singapore**, কারণ Vercel-এর server-ও সেখানে রাখা (`vercel.json`-এর `sin1`)। দুটো দূরে হলে প্রতিটা page ধীরে খুলবে। Database password-টা রেখে দিন, পরে লাগতে পারে।
+2. Authentication → Sign In / Providers-এ "Allow new users to sign up" **বন্ধ** করুন।
 3. Authentication → Users থেকে `your-email@example.com` দিয়ে user যোগ করুন, সঙ্গে একটি লম্বা random temporary password। প্রথম login-এ app নতুন password চাইবে।
-4. API Keys থেকে **publishable** ও **secret** key নিন। পুরনো `anon` ও `service_role` key ব্যবহার করবেন না, Supabase এগুলো বন্ধ করে দিচ্ছে।
+4. Settings → API Keys থেকে **publishable** ও **secret** key নিন, না থাকলে সেখানেই বানান। পুরনো `anon` ও `service_role` key ব্যবহার করবেন না, Supabase এগুলো বন্ধ করে দিচ্ছে।
 5. Table, policy আর private file bucket বসান। সব `supabase/migrations/`-এ লেখা আছে (PRD section 6.3):
 
 ```bash
@@ -67,8 +67,6 @@ npm run db:push
 insert into private.app_owner (user_id)
 select id from auth.users where email = 'your-email@example.com';
 ```
-
-বাকি module-এর table পরে আলাদা migration-এ আসবে, একই policy দিয়ে।
 
 ### 2ক. অথবা নিজের PC-তে, Docker দিয়ে
 
@@ -110,9 +108,18 @@ Key বানানো:
 npm run keys   # VAPID key তিনটা ও CRON_SECRET বানিয়ে .env.local-এ বসায়, কিছু দেখায় না
 ```
 
+**Online-এর জন্য আলাদা file:** Docker দিয়ে চালালে `.env.local`-এ আপনার PC-র ঠিকানা থাকে, সেটা Vercel-এ কাজ করবে না। Online-এর মান রাখুন `.env.online`-এ:
+
+```bash
+npm run keys:online    # .env.online বানায়, Groq key আর email .env.local থেকে নেয়
+npm run check:online   # সব বসেছে কি না, sign-up বন্ধ কি না, table আছে কি না
+```
+
+Supabase-এর URL, publishable key আর secret key তিনটা dashboard থেকে নিয়ে `.env.online`-এ নিজে বসান। এই file-ও Git-এ যায় না।
+
 Groq key নিন [console.groq.com](https://console.groq.com) থেকে, আর সেখানকার Data Controls-এ **Zero Data Retention** চালু করুন। Card দেবেন না, free plan-ই যথেষ্ট।
 
-`.env.local` কখনো Git-এ দেবেন না। কোনো key ফাঁস হলে সঙ্গে সঙ্গে নতুন key বানিয়ে পুরনোটা বাতিল করুন।
+`.env.local` বা `.env.online` কখনো Git-এ দেবেন না। কোনো key ফাঁস হলে সঙ্গে সঙ্গে নতুন key বানিয়ে পুরনোটা বাতিল করুন।
 
 ### 4. Local-এ চালানো
 
@@ -127,11 +134,12 @@ npm run dev
 
 ### 5. Vercel-এ deploy
 
-1. Private GitHub repo-তে push করুন, Vercel-এ import করুন।
-2. `.env.local`-এর সব variable Vercel-এর Environment Variables-এ দিন। পরে কোনোটা বদলালে আবার deploy করতে হয়।
+1. Vercel-এ Add New → Project, তারপর এই GitHub repo-টা import করুন।
+2. Deploy চাপার আগে Environment Variables-এ **Import .env** চেপে `.env.online` file-টা দিন। পরে কোনোটা বদলালে আবার deploy করতে হয়।
 3. Supabase-এর Authentication → URL Configuration-এ একই URL যোগ করুন।
 4. **সকালের message:** `vercel.json`-এ লেখা আছে, নিজে থেকেই চালু হয়। বাংলাদেশ সময় সকাল ৭:০০ থেকে ৭:৫৯-এর মধ্যে দিনে একবার আসে। Hobby plan-এ এর চেয়ে ঘন cron দিলে deploy fail করবে।
 5. **ঠিক সময়ের reminder:** `supabase/cron.sql` খুলে দুই জায়গায় নিজের Vercel URL আর `CRON_SECRET` বসিয়ে Supabase-এর SQL Editor-এ একবার চালান। এরপর database প্রতি মিনিটে নিজে দেখে, আর পাঠানোর কিছু থাকলে তবেই app-কে ডাকে। বদলানো file-টা Git-এ দেবেন না।
+6. **মিলিয়ে দেখা:** `npm run check:online -- https://আপনার-app.vercel.app` চালান। Site খোলে কি না, আর Vercel-এর key ঠিক বসেছে কি না বলে দেবে।
 
 ### 6. iPhone-এ install
 
@@ -208,7 +216,8 @@ npm test                           # encryption ও database rule
 npx playwright install chromium    # শুধু প্রথমবার
 npm run test:e2e                   # browser-এ login, 2FA, setup, offline
 npm run build
-npm run check:supabase             # আসল Supabase project যাচাই
+npm run check:supabase             # .env.local-এর Supabase যাচাই
+npm run check:online               # .env.online-এর Supabase, আর ঠিকানা দিলে site-ও
 ```
 
 `npm test` আর `npm run test:e2e` চালাতে Supabase account বা Docker লাগে না। Database rule পরীক্ষা হয় আসল Postgres-এ, আমাদের migration দিয়ে। তবে e2e-তে Supabase-এর login, AI আর Apple-এর push server নকল (`tests/support/`), তাই আসলগুলো দিয়েও একবার চালিয়ে দেখুন।
