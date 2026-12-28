@@ -2,7 +2,9 @@
 
 একজনের জন্য বানানো personal admin software। Password, document, attendance, balance, task আর AI chat এক জায়গায়। iPhone-এর Home Screen থেকে app-এর মতো চলে, আর Vercel ও Supabase-এর free plan-এ host করা যায়।
 
-> **অবস্থা:** PRD-র ২৪টা module-ই তৈরি। বাকি শুধু আসল iPhone, Supabase ও Vercel-এ চালিয়ে PRD section 10-এর তালিকা মেলানো। পুরো requirement আছে [PRD.md](./PRD.md)-তে।
+**Live:** [amar-desk.vercel.app](https://amar-desk.vercel.app)। শুধু Admin ঢুকতে পারেন, নতুন account খোলা বন্ধ।
+
+> **অবস্থা:** PRD-র ২৪টা module-ই তৈরি, আর Supabase ও Vercel-এ live। বাকি আসল iPhone-এ চালিয়ে PRD section 10-এর তালিকা মেলানো। পুরো requirement আছে [PRD.md](./PRD.md)-তে।
 
 ## কী কী থাকবে
 
