@@ -10,15 +10,17 @@ const sources = await Promise.all(files.map(async (name) => ({ name, text: await
 const using = (pattern: RegExp) => sources.filter(({ text }) => pattern.test(text)).map(({ name }) => name).sort();
 
 describe("PRD section 10: key browser-এ যায় না", () => {
-  it("Supabase secret key শুধু cron route-এ, Groq key শুধু এক জায়গায়", () => {
-    expect(using(/process\.env\.SUPABASE_SECRET_KEY/)).toEqual(["app/api/cron/shared.ts"]);
+  it("Supabase-এর secret key কোথাও নেই, Groq key শুধু এক জায়গায়", () => {
+    expect(using(/SUPABASE_SECRET_KEY|SERVICE_ROLE/)).toEqual([]);
     expect(using(/process\.env\.GROQ_API_KEY/)).toEqual(["lib/ai/env.ts"]);
-    expect(using(/process\.env\.VAPID_PRIVATE_KEY/)).toEqual(["lib/push/send.ts"]);
+    // The database's own secrets: what a page is given can never hold one.
+    expect(using(/cron_secret/)).toEqual([]);
+    expect(using(/private_key/)).toEqual(["features/notifications/actions.ts", "lib/push/send.ts"]);
   });
 
   it("যে file key পড়ে সেটা browser-এর code-এ ঢুকলে build থেমে যায়", () => {
     for (const { name, text } of sources) {
-      if (/process\.env\.(SUPABASE_SECRET_KEY|GROQ_API_KEY|VAPID_PRIVATE_KEY|CRON_SECRET)/.test(text)) {
+      if (/process\.env\.GROQ_API_KEY/.test(text)) {
         expect(text, name).toMatch(/^import "server-only";/);
       }
     }

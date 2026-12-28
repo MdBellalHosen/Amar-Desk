@@ -77,6 +77,7 @@ try {
     "study_logs",
     "reminders",
     "push_subscriptions",
+    "push_setup",
     "chat_threads",
     "chat_messages",
     "chat_proposals",
@@ -100,9 +101,7 @@ try {
 }
 
 if (online) {
-  for (const name of ["SUPABASE_SECRET_KEY", "CRON_SECRET", "NEXT_PUBLIC_VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT", "GROQ_API_KEY"]) {
-    report(Boolean(process.env[name]), `${name} বসানো আছে`, `${file}-এ এটা খালি। npm run keys:online চালিয়ে দেখুন কী বাকি।`);
-  }
+  report(Boolean(process.env.GROQ_API_KEY), "GROQ_API_KEY বসানো আছে", `${file}-এ এটা খালি। এটা ছাড়া AI Chat চলবে না।`);
   report(url.startsWith("https://"), "Supabase-এর ঠিকানা internet থেকে খোলে", "এটা এই computer-এর ঠিকানা। Dashboard থেকে আসলটা নিন।");
 }
 
@@ -120,15 +119,9 @@ if (site) {
     report(/nonce-/.test(login.headers.get("content-security-policy") ?? ""), "Security header আছে", "src/proxy.ts চলছে না।");
     const home = await visit("/");
     report(home.headers.get("location")?.endsWith("/login") === true, "Login ছাড়া Home খোলে না", `Server বলেছে ${home.status}। Vercel-এ Supabase-এর URL ও key মিলিয়ে দেখুন।`);
-    const stranger = await visit("/api/cron/reminders", { method: "POST" });
-    report(stranger.status === 401, "Secret ছাড়া cron চলে না", `Server বলেছে ${stranger.status}।`);
-    // Sends only what is due anyway.
-    const cron = await visit("/api/cron/reminders", { method: "POST", headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } });
-    report(
-      cron.status === 200,
-      "ঠিক secret দিয়ে cron চলে",
-      cron.status === 401 ? "Vercel-এর CRON_SECRET আর এই file-এরটা এক নয়।" : "Vercel-এর SUPABASE_SECRET_KEY দেখুন, আর table বসানো কি না।",
-    );
+    // The right shape, so the database itself has to say no.
+    const stranger = await visit("/api/cron", { method: "POST", headers: { authorization: `Bearer ${"0".repeat(64)}` } });
+    report(stranger.status === 401, "ভুল secret দিয়ে reminder পাঠানো যায় না", `Server বলেছে ${stranger.status}। 500 হলে npm run db:push চালান।`);
   } catch (error) {
     report(false, "Site-এ পৌঁছানো যায়", `${error.cause?.code ?? error.message}। ঠিকানাটা ঠিক কি না দেখুন।`);
   }

@@ -2,7 +2,7 @@ import { createECDH, randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { generateVAPIDKeys } from "web-push";
-import { dailyText, isCron, reminderText } from "@/app/api/cron/shared";
+import { dailyText, reminderText, sendDue } from "@/features/notifications/reminders";
 import { dueText } from "@/features/bills/types";
 import { budgetText, budgetTone } from "@/features/budget/types";
 import { expiryText } from "@/features/expiry/types";
@@ -27,18 +27,13 @@ describe("Notification", () => {
     auth: randomBytes(16).toString("base64url"),
   };
   const message = { title: "Bill: Internet", body: "কাল শেষ দিন।", url: "/bills", tag: "x" };
-  const setKeys = () => {
-    const { publicKey, privateKey } = generateVAPIDKeys();
-    vi.stubEnv("NEXT_PUBLIC_VAPID_PUBLIC_KEY", publicKey);
-    vi.stubEnv("VAPID_PRIVATE_KEY", privateKey);
-    vi.stubEnv("VAPID_SUBJECT", "mailto:owner@example.com");
-  };
+  const { publicKey, privateKey } = generateVAPIDKeys();
+  const keys = { public_key: publicKey, private_key: privateKey, site_url: "https://amar-desk.example" };
   const service = (status: number) => vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status })));
 
   it("পথে কেউ পড়তে পারে না, শুধু ওই ফোন পারে", async () => {
-    setKeys();
     service(201);
-    expect(await sendPush(device, message)).toBe("sent");
+    expect(await sendPush(keys, device, message)).toBe("sent");
     const [url, init] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
     expect(url).toBe(device.endpoint);
     const body = Buffer.from(init.body as Uint8Array);
@@ -46,23 +41,22 @@ describe("Notification", () => {
     const opened = ece.decrypt(body, { version: "aes128gcm", privateKey: phone, authSecret: device.auth });
     expect(JSON.parse(opened.toString())).toEqual(message);
     const headers = new Headers(init.headers);
-    expect(headers.get("authorization")).toMatch(/^vapid t=.+, k=.+/);
+    const [, token] = /^vapid t=(.+), k=.+/.exec(headers.get("authorization")!)!;
+    // Apple refuses a message that does not say who is sending.
+    expect(JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString())).toMatchObject({ aud: "https://web.push.apple.com", sub: keys.site_url });
     expect(headers.get("content-encoding")).toBe("aes128gcm");
   });
 
   it("হারানো ফোন আর সাময়িক সমস্যা আলাদা করে", async () => {
-    setKeys();
     for (const [status, outcome] of [[410, "gone"], [404, "gone"], [500, "failed"], [429, "failed"]] as const) {
       service(status);
-      expect(await sendPush(device, message)).toBe(outcome);
+      expect(await sendPush(keys, device, message)).toBe(outcome);
     }
   });
 
-  it("Key না থাকলে বা অচেনা ঠিকানায় কিছুই পাঠায় না", async () => {
+  it("অচেনা ঠিকানায় কিছুই পাঠায় না", async () => {
     service(201);
-    expect(await sendPush(device, message)).toBe("failed");
-    setKeys();
-    expect(await sendPush({ ...device, endpoint: "https://evil.example/x" }, message)).toBe("failed");
+    expect(await sendPush(keys, { ...device, endpoint: "https://evil.example/x" }, message)).toBe("failed");
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -75,14 +69,12 @@ describe("Notification", () => {
     }
   });
 
-  it("Cron route ঠিক secret ছাড়া, আর secret বসানো না থাকলে, বন্ধ", () => {
-    const call = (authorization?: string) => isCron(new Request("https://x/", { headers: authorization ? { authorization } : {} }));
-    vi.stubEnv("CRON_SECRET", "");
-    expect(call("Bearer ")).toBe(false);
-    vi.stubEnv("CRON_SECRET", "short");
-    expect(call("Bearer short")).toBe(false);
-    vi.stubEnv("CRON_SECRET", "a-long-enough-secret");
-    expect([call(), call("Bearer nope"), call("a-long-enough-secret"), call("Bearer a-long-enough-secret")]).toEqual([false, false, false, true]);
+  it("Secret-এর মতো দেখতে নয় এমন কিছু নিয়ে database পর্যন্তও যায় না", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://abc.supabase.co");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_x");
+    service(200);
+    for (const token of ["", "x", "0".repeat(63), `${"0".repeat(64)}'`]) expect(await sendDue(token, false)).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("সকালের কথা ছোট, যা নেই তা বলে না", () => {

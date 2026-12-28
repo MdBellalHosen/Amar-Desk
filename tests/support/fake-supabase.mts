@@ -10,7 +10,6 @@ import { totp } from "./totp.mts";
 
 const PORT = Number(process.env.FAKE_SUPABASE_PORT ?? 54399);
 const BASE = `http://127.0.0.1:${PORT}`;
-const SECRET_KEY = "sb_secret_test"; // like the real one, it passes every row rule
 export const TEMPORARY_PASSWORD = "temporary-password-9f2k";
 
 type Aal = "aal1" | "aal2";
@@ -185,9 +184,7 @@ async function auth(path: string, url: URL, request: IncomingMessage, body: Reco
 /** The part of PostgREST that the app uses: filters, order, limit, insert, upsert, update, delete, rpc. */
 async function rest(path: string, url: URL, request: IncomingMessage, body: unknown): Promise<Reply> {
   const who = caller(request);
-  const role = who
-    ? ({ role: "authenticated", ...who.claims } as const)
-    : ({ role: request.headers.apikey === SECRET_KEY ? "service_role" : "anon" } as const);
+  const role = who ? ({ role: "authenticated", ...who.claims } as const) : ({ role: "anon" } as const);
   const name = (text: string) => {
     if (!/^[a-z0-9_]+$/.test(text)) throw new Error(`bad name: ${text}`);
     return `"${text}"`;
