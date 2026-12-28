@@ -8,6 +8,8 @@ import { FormError } from "@/components/form-error";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { BudgetMeter } from "@/features/budget/budget-list";
 import { type Budget, budgetText } from "@/features/budget/types";
+import { Heatmap } from "@/features/habits/heatmap";
+import type { Habit, HabitDay } from "@/features/habits/types";
 import { isIncoming } from "@/features/money/types";
 import { addDays, addMonths, friendlyDate, monthName, monthStart } from "@/lib/dates";
 import { toBanglaDigits } from "@/lib/digits";
@@ -34,11 +36,13 @@ type AnalyticsViewProps = {
   places: { id: string; name: string; target: number; months: AttendanceMonth[] }[];
   /** Always this month: a limit is for a whole month. */
   budgets: Budget[];
+  habits: Habit[];
+  habitDays: HabitDay[];
 };
 
 type Opened = { title: string; entries?: FoundEntry[]; error?: string };
 
-export function AnalyticsView({ today, from, to, hideBalance, balance, byMonth, slices, places, budgets }: AnalyticsViewProps) {
+export function AnalyticsView({ today, from, to, hideBalance, balance, byMonth, slices, places, budgets, habits, habitDays }: AnalyticsViewProps) {
   const [opened, setOpened] = useState<Opened>();
   const [placeId, setPlaceId] = useState(places[0]?.id ?? "");
   const [, startTransition] = useTransition();
@@ -159,6 +163,12 @@ export function AnalyticsView({ today, from, to, hideBalance, balance, byMonth, 
           ) : (
             <p className="text-muted-foreground">এই সময়ে কোনো হাজিরা নেই।</p>
           )}
+        </ChartSection>
+      )}
+
+      {habits.length > 0 && (
+        <ChartSection id="habits" title="Habit কতটা নিয়মিত">
+          <Heatmap habits={habits} days={habitDays} today={today} />
         </ChartSection>
       )}
 

@@ -190,8 +190,8 @@ flowchart LR
 | M15 | Todo, Doing, Done board। GitHub ও live link |
 | M16 | Daily বা সাপ্তাহিক habit, current ও best streak |
 | M17 | Vault-এর key দিয়ে encrypted। শুধু unlock অবস্থায় খোলা যায় |
-| M18 | নাম, ফোন, সম্পর্ক, জন্মদিন। Tap করে call |
-| M19 | URL থেকে title আনা, tag, read/unread |
+| M18 | নাম, ফোন, সম্পর্ক, জন্মদিন (calendar ও reminder সহ)। Tap করে call |
+| M19 | URL থেকে title আনা, tag, read/unread। Title আনার সময় server নিজের ভেতরের network-এর কোনো ঠিকানায় যাবে না |
 | M20 | Course, lesson, সময় ও অগ্রগতি |
 | M21 | ৩০, ৭ ও ১ দিন আগে reminder |
 | M22 | সব module-এ search। Vault-এর ফল শুধু unlock থাকলে, এবং browser-এর ভেতরেই |
@@ -301,22 +301,25 @@ Vault Key --AES-256-GCM--> প্রতিটি vault item, Journal, Locked fil
 | `loan_payments` | loan_id, amount_minor, paid_on, transaction_id |
 | `expiries` | title, kind, expires_on, note। Document-এর মেয়াদ থাকে `documents.expires_on`-এ |
 | `bills` | name, amount_minor, cycle, anchor, next_due_on, account_id, category_id, remind_days, note |
-| `goals` | title, target, current, due_on |
+| `goals` | title, kind (money/count), unit, target, current, due_on, note |
 | `tasks` | title, priority, due_on, due_time, repeat_rule, subtasks, note, project_id, started_at, done_at |
-| `reminders` | source_type (task, bill, loan, expiry, document, daily), source_id, remind_at, sent_at। যা পাঠানো হয়ে গেছে তার খাতা, লেখে শুধু cron |
+| `reminders` | source_type (task, bill, loan, expiry, document, birthday, daily), source_id, remind_at, sent_at। যা পাঠানো হয়ে গেছে তার খাতা, লেখে শুধু cron |
 | `notes` | title, body (Markdown), tags, pinned_at, version |
 | `projects` | name, note, repo_url, live_url, archived_at |
-| `contacts`, `bookmarks` | module অনুযায়ী |
-| `habits`, `habit_logs` | name, frequency / date |
-| `journal_entries` | ciphertext, iv, entry_date |
-| `courses`, `study_logs` | title, progress / minutes |
+| `contacts` | name, phone, relation, birth_day, birth_month, birth_year (না জানলে খালি), note |
+| `bookmarks` | url, title, tags, read_at |
+| `habits` | name, frequency (daily/weekly), times_per_week, archived_at |
+| `habit_logs` | habit_id, date |
+| `journal_entries` | ciphertext, iv, entry_date, version। দিনে একটা |
+| `courses` | title, url, lessons_total, lessons_before, note, archived_at |
+| `study_logs` | course_id, studied_on, minutes, lessons |
 | `chat_threads`, `chat_messages` | title / role, content |
 | `chat_proposals` | message_id, kind, payload, status (waiting/saved/dismissed)। AI-এর বানানো card |
 | `ai_usage` | date, model, requests, tokens |
 | `push_subscriptions` | endpoint, p256dh, auth, device |
 | `activity_log` | action, entity, device (গোপন মান ছাড়া)। শুধু যোগ ও পড়া যায়, বদলানো বা মোছা যায় না, তাই `updated_at` নেই |
 
-**Constraint:** `attendance_records (place_id, date, session_no)`, `budgets (category_id, month)` ও `push_subscriptions (endpoint)` unique। `amount_minor > 0`। Locked document-এর আসল নাম `title`-এ নয়, encrypted metadata-তে থাকবে।
+**Constraint:** `attendance_records (place_id, date, session_no)`, `budgets (category_id, month)`, `habit_logs (habit_id, date)`, `journal_entries (entry_date)`, `bookmarks (url)` ও `push_subscriptions (endpoint)` unique। `amount_minor > 0`। Locked document-এর আসল নাম `title`-এ নয়, encrypted metadata-তে থাকবে।
 
 ## 8. UI ও animation
 

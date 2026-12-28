@@ -2,7 +2,7 @@
 
 একজনের জন্য বানানো personal admin software। Password, document, attendance, balance, task আর AI chat এক জায়গায়। iPhone-এর Home Screen থেকে app-এর মতো চলে, আর Vercel ও Supabase-এর free plan-এ host করা যায়।
 
-> **অবস্থা:** Phase 0, 1 ও 2-এর সব module তৈরি। Phase 3 (Goals, Habits, Journal, Contacts, Bookmarks, Learning) বাকি। পুরো requirement আছে [PRD.md](./PRD.md)-তে।
+> **অবস্থা:** PRD-র ২৪টা module-ই তৈরি। বাকি শুধু আসল iPhone, Supabase ও Vercel-এ চালিয়ে PRD section 10-এর তালিকা মেলানো। পুরো requirement আছে [PRD.md](./PRD.md)-তে।
 
 ## কী কী থাকবে
 
@@ -174,10 +174,16 @@ tests/                 unit, security, end-to-end
 - চাবিটা app-এর ঠিকানার সঙ্গে বাঁধা। `localhost`-এ চালু করলে Vercel-এর ঠিকানায় আবার আলাদা করে চালু করতে হবে।
 - Backup থেকে ফেরানোর পর Face ID নতুন করে চালু করতে হয়।
 
+## Journal
+
+- লেখা browser-এ encrypt হয়ে তবেই database-এ যায়। Server শুধু জানে কোন কোন দিনে কিছু লেখা আছে, কী লেখা তা নয়।
+- Vault-এর চাবি দিয়েই খোলে, তাই master password আর recovery key দুটোই হারালে ডায়েরিও আর পড়া যাবে না।
+- লিখলে নিজে থেকে save হয়। App background-এ গেলে vault বন্ধ হয়, তার আগে লেখাটা save করার চেষ্টা হয়।
+
 ## AI Chat কীভাবে চলে
 
 - শুরুতে AI কিছুই দেখতে পারে না। Chat-এর উপরের ডান দিকের button থেকে Balance, Attendance, Tasks, Bills, Notes আর Documents আলাদা করে চালু করতে হয়।
-- Budget, দেনা-পাওনার page, Projects আর মেয়াদ AI দেখে না। তবে Balance চালু থাকলে ধার দেওয়া-নেওয়ার entry আর তাতে লেখা নাম দেখে।
+- Budget, দেনা-পাওনার page, Projects, মেয়াদ, Goals, Habits, Contacts, Bookmarks আর Learning AI দেখে না। তবে Balance চালু থাকলে ধার দেওয়া-নেওয়ার entry আর তাতে লেখা নাম দেখে।
 - যেটা চালু, প্রশ্নের দরকারে শুধু সেখানকার তথ্য Groq-এর কাছে যায়। Vault, Locked document আর Journal-এর কোনো পথই নেই।
 - AI কিছু লিখতে, বদলাতে বা মুছতে পারে না। সে শুধু একটা card বানায়, আপনি চাপলে তবেই save হয়।
 - টাকার যোগফল database করে, AI নয়। তবু AI ভুল বলতে পারে, বড় সিদ্ধান্তের আগে Money page মিলিয়ে নিন।
@@ -227,7 +233,7 @@ Supabase Free-তে automatic backup-এর ওপর ভরসা করা �
 
 - **Backup নেওয়া:** More → Backup → "Backup বানান"। File browser-এ encrypt হয়, তারপর app নিজেই পুরোটা খুলে মিলিয়ে দেখে। ফোনের বাইরে কোথাও রাখুন।
 - **খুলতে যা লাগে:** যেদিন backup নিয়েছেন সেদিনের master password বা recovery key। দুটোই না থাকলে backup কাজে আসবে না।
-- **যা থাকে:** সব entry, bill, budget, ধার, project, মেয়াদ, note, task, হাজিরা, vault আর document-এর file। Trash-এর file, Activity Log ও AI chat থাকে না।
+- **যা থাকে:** সব entry, bill, budget, ধার, project, মেয়াদ, note, task, হাজিরা, লক্ষ্য, habit, journal, contact, bookmark, course, vault আর document-এর file। Trash-এর file, Activity Log ও AI chat থাকে না।
 - **ফেরানো:** নতুন Supabase project খুলে Setup-এর ২ ও ৩ নম্বর ধাপ করুন, login করে wizard পার হন, তারপর Backup page-এ file দিন। শুধু একদম খালি account-এই ফেরানো যায়, তাই এখনকার data ভুলে মুছে যাবে না।
 - ফেরানোর মাঝপথে internet গেলে একই file আবার দিন, বাকি document থেকে শুরু হবে।
 - "আয় ও ব্যয়ের CSV" encrypted নয়।

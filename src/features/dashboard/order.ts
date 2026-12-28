@@ -1,4 +1,4 @@
-export const CARD_KEYS = ["money", "attendance", "tasks", "upcoming"] as const;
+export const CARD_KEYS = ["money", "attendance", "tasks", "habits", "upcoming"] as const;
 export type CardKey = (typeof CARD_KEYS)[number];
 
 /** The saved order, without names that no longer exist and with new cards added at the end. */

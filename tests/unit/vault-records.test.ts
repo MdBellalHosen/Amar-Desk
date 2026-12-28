@@ -4,9 +4,11 @@ import {
   openDocumentMeta,
   openFile,
   openItem,
+  openJournal,
   sealDocumentMeta,
   sealFile,
   sealItem,
+  sealJournal,
   type VaultItem,
 } from "@/lib/crypto/records";
 import {
@@ -150,4 +152,15 @@ describe("File", () => {
     expect(formatSize(500)).toBe("1 KB");
     expect(formatSize(1.5 * 1024 * 1024)).toBe("1.5 MB");
   });
+});
+
+it("Journal (M17): শুধু ঠিক চাবি, ঠিক দিন আর ঠিক version-এ খোলে", async () => {
+  const text = "আজ capstone-এর প্রথম অংশ শেষ হলো।";
+  const sealed = await sealJournal(key, ID, 1, "2026-12-28", text);
+  expect(JSON.stringify(sealed)).not.toContain("capstone");
+  expect(await openJournal(key, ID, 1, "2026-12-28", sealed)).toBe(text);
+  await expect(openJournal(key, ID, 1, "2026-12-27", sealed)).rejects.toThrow(); // moved to another day
+  await expect(openJournal(key, ID, 2, "2026-12-28", sealed)).rejects.toThrow(); // an old text put back
+  await expect(openJournal(key, OTHER, 1, "2026-12-28", sealed)).rejects.toThrow();
+  await expect(openItem(key, ID, 1, sealed)).rejects.toThrow(); // not a password item either
 });

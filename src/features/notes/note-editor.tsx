@@ -2,102 +2,21 @@
 
 import { Bold, Heading2, List, ListChecks, type LucideIcon, Pin, PinOff } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Choice } from "@/components/choice";
 import { ConfirmButton } from "@/components/confirm-button";
 import { BackLink } from "@/components/page-title";
 import { toast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AUTOSAVE_TEXT, useAutosave } from "@/components/use-autosave";
 import { toggleCheck, togglePrefix } from "@/lib/markdown";
 import { parseTags } from "@/lib/tags";
 import { deleteNote, pinNote, refreshNotes, saveNote } from "./actions";
 import { NoteBody } from "./note-body";
 import type { Note } from "./types";
 
-const WAIT_MS = 800;
-const RETRY_MS = 5000;
-
 type Draft = { title: string; body: string; tags: string };
-type Status = "new" | "saved" | "waiting" | "failed" | "conflict";
-const STATUS: Record<Status, string> = {
-  new: "লিখলে নিজে থেকেই save হবে",
-  saved: "Save হয়েছে",
-  waiting: "Save হচ্ছে…",
-  failed: "Save হয়নি। Internet এলে আবার চেষ্টা হবে।",
-  conflict: "এই note অন্য device-এ বদলে গেছে। লেখাটা copy করে রেখে page refresh করুন।",
-};
-
-/** Saves by itself a moment after the last key. One save at a time, always the newest text. */
-function useAutosave(note: Note | null) {
-  const [id] = useState(() => note?.id ?? crypto.randomUUID());
-  const [status, setStatus] = useState<Status>(note ? "saved" : "new");
-  const version = useRef(note?.version ?? 0);
-  const waiting = useRef<Draft | null>(null);
-  const running = useRef(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const stopped = useRef(false);
-
-  const flush = useCallback(async () => {
-    clearTimeout(timer.current);
-    if (running.current || stopped.current) return;
-    running.current = true;
-    while (waiting.current && !stopped.current) {
-      const draft = waiting.current;
-      waiting.current = null;
-      const result = await saveNote({
-        id,
-        version: version.current + 1,
-        title: draft.title.trim(),
-        body: draft.body,
-        tags: parseTags(draft.tags),
-      }).catch(() => ({ error: "offline", conflict: false }));
-      if (result.conflict) {
-        stopped.current = true;
-        setStatus("conflict");
-      } else if (result.error) {
-        waiting.current ??= draft; // keep the text, unless something newer is there already
-        setStatus("failed");
-        timer.current = setTimeout(() => void flushRef.current(), RETRY_MS);
-        break;
-      } else {
-        version.current += 1;
-        if (version.current === 1) window.history.replaceState(null, "", `/notes/${id}`);
-        if (!waiting.current) setStatus("saved");
-      }
-    }
-    running.current = false;
-  }, [id]);
-  const flushRef = useRef(flush);
-
-  const change = useCallback(
-    (draft: Draft) => {
-      if (stopped.current) return;
-      waiting.current = draft;
-      setStatus("waiting");
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => void flush(), WAIT_MS);
-    },
-    [flush],
-  );
-
-  useEffect(() => {
-    // Leaving the page or the app saves at once.
-    const onHide = () => document.visibilityState === "hidden" && void flush();
-    document.addEventListener("visibilitychange", onHide);
-    const opened = version.current;
-    return () => {
-      document.removeEventListener("visibilitychange", onHide);
-      void flush().then(() => (version.current !== opened ? refreshNotes() : undefined)).catch(() => {});
-    };
-  }, [flush]);
-
-  const stop = () => {
-    stopped.current = true;
-    clearTimeout(timer.current);
-  };
-  return { id, status, change, stop, isSaved: () => version.current > 0 };
-}
 
 const TOOLS: { label: string; icon: LucideIcon; prefix?: string }[] = [
   { label: "Checklist", icon: ListChecks, prefix: "- [ ] " },
@@ -115,7 +34,14 @@ export function NoteEditor({ note }: { note: Note | null }) {
   });
   const [mode, setMode] = useState<"write" | "read">(note?.body ? "read" : "write");
   const [pinned, setPinned] = useState(Boolean(note?.pinned_at));
-  const { id, status, change, stop, isSaved } = useAutosave(note);
+  const [id] = useState(() => note?.id ?? crypto.randomUUID());
+  const { status, change, stop, isSaved } = useAutosave<Draft>({
+    version: note?.version ?? 0,
+    save: (next, version) =>
+      saveNote({ id, version, title: next.title.trim(), body: next.body, tags: parseTags(next.tags) }),
+    onFirstSave: () => window.history.replaceState(null, "", `/notes/${id}`),
+    onLeave: refreshNotes,
+  });
   const area = useRef<HTMLTextAreaElement>(null);
 
   function edit(next: Partial<Draft>) {
@@ -180,7 +106,7 @@ export function NoteEditor({ note }: { note: Note | null }) {
         role="status"
         className={status === "failed" || status === "conflict" ? "mb-3 text-sm text-destructive" : "mb-3 text-sm text-muted-foreground"}
       >
-        {STATUS[status]}
+        {AUTOSAVE_TEXT[status]}
       </p>
       <Choice
         legend="দেখা বা লেখা"

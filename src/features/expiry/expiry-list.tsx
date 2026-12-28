@@ -1,14 +1,13 @@
 "use client";
 
-import { CalendarClock, ChevronRight, FileText, Globe, IdCard, type LucideIcon, Plus, ShieldCheck } from "lucide-react";
+import { CalendarClock, ChevronRight, FileText, Globe, IdCard, type LucideIcon, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { Choice } from "@/components/choice";
-import { ConfirmButton } from "@/components/confirm-button";
 import { Field } from "@/components/field";
-import { FormError } from "@/components/form-error";
+import { FormButtons, formText } from "@/components/form-parts";
 import { toast } from "@/components/toast";
-import { Button } from "@/components/ui/button";
+import { AddSheet } from "@/components/add-sheet";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { useSubmit } from "@/components/use-submit";
@@ -85,7 +84,9 @@ export function ExpiryList({ expiries, documents, today }: ExpiryListProps) {
       <Sheet open={Boolean(opened)} onOpenChange={(open) => !open && close()}>
         {opened && (
           <SheetContent title={opened.title}>
-            <ExpiryForm expiry={opened} today={today} onDone={close} />
+            <div className="mt-4">
+              <ExpiryForm expiry={opened} today={today} onDone={close} />
+            </div>
           </SheetContent>
         )}
       </Sheet>
@@ -94,18 +95,10 @@ export function ExpiryList({ expiries, documents, today }: ExpiryListProps) {
 }
 
 export function AddExpiry({ today }: { today: string }) {
-  const [open, setOpen] = useState(false);
   return (
-    <>
-      <Button className="w-full sm:w-auto" onClick={() => setOpen(true)}>
-        <Plus aria-hidden /> মেয়াদ যোগ করুন
-      </Button>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent title="নতুন মেয়াদ">
-          <ExpiryForm today={today} onDone={() => setOpen(false)} />
-        </SheetContent>
-      </Sheet>
-    </>
+    <AddSheet label="মেয়াদ যোগ করুন" title="নতুন মেয়াদ">
+      {(close) => <ExpiryForm today={today} onDone={close} />}
+    </AddSheet>
   );
 }
 
@@ -119,14 +112,11 @@ function ExpiryForm({ expiry, today, onDone }: { expiry?: Expiry; today: string;
     toast("মোছা হয়েছে");
     onDone();
   });
-  const pending = saving.pending || deleting.pending;
   return (
     <form
-      className="mt-4 space-y-4"
+      className="space-y-4"
       onSubmit={(event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        const text = (name: string) => String(form.get(name) ?? "");
+        const text = formText(event);
         saving.submit({ id: expiry?.id, title: text("title"), kind, expires_on: text("expires_on"), note: text("note") });
       }}
     >
@@ -151,18 +141,17 @@ function ExpiryForm({ expiry, today, onDone }: { expiry?: Expiry; today: string;
       <Field label="Note">
         {(id) => <Input id={id} name="note" autoComplete="off" maxLength={500} defaultValue={expiry?.note ?? ""} />}
       </Field>
-      <FormError>{saving.error ?? deleting.error}</FormError>
-      <Button type="submit" className="w-full" disabled={pending}>
-        {saving.pending ? "Save হচ্ছে…" : "Save করুন"}
-      </Button>
-      {expiry && (
-        <ConfirmButton
-          label="মুছে ফেলুন"
-          question="এটা আর মনে করানো হবে না। মুছবেন?"
-          disabled={pending}
-          onConfirm={() => deleting.submit({ id: expiry.id })}
-        />
-      )}
+      <FormButtons
+        saving={saving}
+        remove={
+          expiry && {
+            ...deleting,
+            label: "মুছে ফেলুন",
+            question: "এটা আর মনে করানো হবে না। মুছবেন?",
+            onConfirm: () => deleting.submit({ id: expiry.id }),
+          }
+        }
+      />
     </form>
   );
 }

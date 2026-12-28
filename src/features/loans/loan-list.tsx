@@ -1,7 +1,8 @@
 "use client";
 
-import { ArrowDownLeft, ArrowUpRight, Check, Plus } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Check } from "lucide-react";
 import { useState } from "react";
+import { AddSheet } from "@/components/add-sheet";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import type { MoneyChoices } from "@/features/money/types";
@@ -88,19 +89,9 @@ export function LoanList({ loans, choices, today }: LoanListProps) {
 }
 
 export function AddLoan({ choices, today }: Omit<LoanListProps, "loans">) {
-  const [open, setOpen] = useState(false);
   return (
-    <>
-      <Button className="w-full sm:w-auto" onClick={() => setOpen(true)}>
-        <Plus aria-hidden /> নতুন ধার লিখুন
-      </Button>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent title="নতুন ধার">
-          <div className="mt-4">
-            <LoanForm choices={choices} today={today} onDone={() => setOpen(false)} />
-          </div>
-        </SheetContent>
-      </Sheet>
-    </>
+    <AddSheet label="নতুন ধার লিখুন" title="নতুন ধার">
+      {(close) => <LoanForm choices={choices} today={today} onDone={close} />}
+    </AddSheet>
   );
 }

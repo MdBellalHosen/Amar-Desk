@@ -1,6 +1,16 @@
 "use client";
 
-import { CalendarClock, FileText, GraduationCap, HandCoins, ListChecks, type LucideIcon, ReceiptText } from "lucide-react";
+import {
+  Cake,
+  CalendarClock,
+  FileText,
+  GraduationCap,
+  HandCoins,
+  ListChecks,
+  type LucideIcon,
+  ReceiptText,
+  Target,
+} from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { clockText, daysInMonth, friendlyDate, monthOf, monthStart, WEEKDAYS, weekdayName, weekdayOf } from "@/lib/dates";
@@ -16,8 +26,10 @@ const KINDS: Record<EventKind, { name: string; icon: LucideIcon; href: (id: stri
   loan: { name: "দেনা-পাওনা", icon: HandCoins, href: () => "/loans" },
   expiry: { name: "মেয়াদ", icon: CalendarClock, href: () => "/expiry" },
   document: { name: "Document-এর মেয়াদ", icon: FileText, href: (id) => `/documents/${id}` },
+  birthday: { name: "জন্মদিন", icon: Cake, href: () => "/contacts" },
+  goal: { name: "লক্ষ্যের শেষ দিন", icon: Target, href: () => "/goals" },
 };
-const MARKS = ["task", "bill", "loan", "expiry", "document"] as const;
+const MARKS = ["birthday", "task", "bill", "loan", "expiry", "document", "goal"] as const;
 
 type CalendarViewProps = { month: string; events: CalendarEvent[]; today: string };
 

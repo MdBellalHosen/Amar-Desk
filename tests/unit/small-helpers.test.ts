@@ -5,14 +5,14 @@ import { groupBy } from "@/lib/group";
 
 describe("Dashboard card-এর ক্রম", () => {
   it("save করা ক্রম রাখে, নতুন card শেষে বসায়, অচেনা নাম বাদ দেয়", () => {
-    expect(cardOrder([])).toEqual(["money", "attendance", "tasks", "upcoming"]);
-    expect(cardOrder(["tasks", "old-card", "tasks", "money"])).toEqual(["tasks", "money", "attendance", "upcoming"]);
+    expect(cardOrder([])).toEqual(["money", "attendance", "tasks", "habits", "upcoming"]);
+    expect(cardOrder(["tasks", "old-card", "tasks", "money"])).toEqual(["tasks", "money", "attendance", "habits", "upcoming"]);
   });
   it("প্রথমটা উপরে বা শেষেরটা নিচে যায় না", () => {
     const order = cardOrder([]);
     expect(moveCard(order, "money", -1)).toBe(order);
     expect(moveCard(order, "upcoming", 1)).toBe(order);
-    expect(moveCard(order, "tasks", -1)).toEqual(["money", "tasks", "attendance", "upcoming"]);
+    expect(moveCard(order, "tasks", -1)).toEqual(["money", "tasks", "attendance", "habits", "upcoming"]);
   });
 });
 

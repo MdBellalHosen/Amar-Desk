@@ -15,6 +15,7 @@ export const ACTIVITIES = {
   passkey_added: "Vault-এ Face ID চালু",
   passkey_removed: "Vault-এর Face ID বাদ",
   vault_item_deleted: "Vault থেকে password মোছা",
+  journal_entry_deleted: "Journal-এর লেখা মোছা",
   document_deleted: "Document স্থায়ীভাবে মোছা",
   backup_saved: "Backup নামানো",
   backup_restored: "Backup থেকে ফেরানো",

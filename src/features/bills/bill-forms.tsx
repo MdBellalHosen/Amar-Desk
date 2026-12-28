@@ -6,6 +6,7 @@ import { Choice } from "@/components/choice";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Field } from "@/components/field";
 import { FormError } from "@/components/form-error";
+import { formText } from "@/components/form-parts";
 import { toast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,11 +18,6 @@ import { type BillInput, deleteBill, payBill, saveBill, unpayBill } from "./acti
 import { type Bill, CYCLES, type Cycle, REMIND_CHOICES } from "./types";
 
 type FormProps = { choices: MoneyChoices; today: string; onDone: () => void };
-const read = (event: FormEvent<HTMLFormElement>) => {
-  event.preventDefault();
-  const form = new FormData(event.currentTarget);
-  return (name: string) => String(form.get(name) ?? "");
-};
 
 export function BillForm({ choices, today, bill, onDone }: FormProps & { bill?: Bill }) {
   const [cycle, setCycle] = useState<Cycle>(bill?.cycle ?? "monthly");
@@ -37,7 +33,7 @@ export function BillForm({ choices, today, bill, onDone }: FormProps & { bill?: 
   const usual = expenses.find((category) => /bill/i.test(category.name))?.id ?? "";
 
   function submit(event: FormEvent<HTMLFormElement>) {
-    const text = read(event);
+    const text = formText(event);
     saving.submit({
       id: bill?.id,
       name: text("name"),
@@ -147,7 +143,7 @@ export function PayForm({ choices, today, bill, onDone }: FormProps & { bill: Bi
     <form
       className="space-y-4"
       onSubmit={(event) => {
-        const text = read(event);
+        const text = formText(event);
         submit({ id: bill.id, due: bill.next_due_on, amount: text("amount"), account_id: text("account_id"), paid_on: text("paid_on") });
       }}
     >
