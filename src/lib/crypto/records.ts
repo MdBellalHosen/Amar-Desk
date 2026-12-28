@@ -53,6 +53,13 @@ export const sealDocumentMeta = (key: CryptoKey, id: string, version: number, me
 export const openDocumentMeta = (key: CryptoKey, id: string, version: number, sealed: SealedText) =>
   openJson<DocumentMeta>(key, sealed, metaContext(id, version));
 
+/** The day is part of what is authenticated too: an entry cannot be moved to another day. */
+const journalContext = (id: string, version: number, date: string) => `amar-desk/journal/v1/${id}/${version}/${date}`;
+export const sealJournal = (key: CryptoKey, id: string, version: number, date: string, text: string) =>
+  sealJson(key, { text }, journalContext(id, version, date));
+export const openJournal = async (key: CryptoKey, id: string, version: number, date: string, sealed: SealedText) =>
+  (await openJson<{ text: string }>(key, sealed, journalContext(id, version, date))).text;
+
 const fileContext = (id: string) => `amar-desk/document-file/v1/${id}`;
 export async function sealFile(key: CryptoKey, id: string, file: Bytes) {
   const { ciphertext, iv } = await seal(key, file, fileContext(id));

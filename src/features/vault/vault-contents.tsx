@@ -14,23 +14,12 @@ import { copySecret } from "./copy-secret";
 import { ItemForm, type OpenItem } from "./item-form";
 import { PasskeySettings } from "./passkey-settings";
 import { VAULT_CATEGORIES, type VaultKeys, type VaultRow } from "./types";
-import { ChangeMasterForm, UnlockForm } from "./unlock-form";
+import { ChangeMasterForm } from "./unlock-form";
+import { VaultGate } from "./vault-gate";
 import { useVault } from "./vault-provider";
 
 export function VaultView({ keys, rows }: { keys: VaultKeys; rows: VaultRow[] }) {
-  const { key } = useVault();
-  if (!key) {
-    return (
-      <div className="mx-auto max-w-md px-4 md:px-0">
-        <div className="mb-5 grid size-14 place-items-center rounded-full bg-secondary">
-          <Lock aria-hidden className="size-6 text-primary" />
-        </div>
-        <UnlockForm keys={keys} />
-      </div>
-    );
-  }
-  // Leaves the screen when the vault locks, and every decrypted item goes with it.
-  return <VaultContents vaultKey={key} keys={keys} rows={rows} />;
+  return <VaultGate keys={keys}>{(vaultKey) => <VaultContents vaultKey={vaultKey} keys={keys} rows={rows} />}</VaultGate>;
 }
 
 type Entry = OpenItem | { id: string; version: number; item: null };
