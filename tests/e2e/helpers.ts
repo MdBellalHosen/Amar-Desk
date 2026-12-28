@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { type CDPSession, expect, type Page } from "@playwright/test";
 import { totp } from "../support/totp.mts";
 
 export const SUPABASE = "http://127.0.0.1:54399";
@@ -88,3 +88,22 @@ type Asked = { body: { messages: { role: string; content: string }[]; tools?: { 
 export const asked = async () => (await fetch(`${SERVICES}/test/asked`)).json() as Promise<Asked[]>;
 export const pushed = async () =>
   (await fetch(`${SERVICES}/test/pushed`)).json() as Promise<{ path: string; body: string }[]>;
+
+/** Chromium's own stand-in for a phone with Face ID. */
+export async function addFaceId(page: Page, prf: boolean): Promise<{ cdp: CDPSession; id: string }> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: {
+      protocol: "ctap2",
+      ctap2Version: "ctap2_1",
+      transport: "internal",
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+      hasPrf: prf,
+    },
+  });
+  return { cdp, id: authenticatorId };
+}

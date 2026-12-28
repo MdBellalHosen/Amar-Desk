@@ -1,6 +1,6 @@
 import { createECDH, randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
-import { expect, type Page, test } from "@playwright/test";
+import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
 import { addDays, todayInDhaka } from "../../src/lib/dates";
 import { pushed, SERVICES, setUp, sheet, sql, SUPABASE, watchForErrors } from "./helpers";
 
@@ -84,7 +84,11 @@ async function fakePhone(page: Page) {
     JSON.parse(ece.decrypt(Buffer.from(body, "base64"), { version: "aes128gcm", privateKey: keys, authSecret: auth }).toString());
 }
 
-const CRON = { authorization: "Bearer cron-secret-for-tests" };
+/** What the database's cron does (private.schedule_push), with the secret that only the database knows. */
+async function cron(request: APIRequestContext, address = "/api/cron") {
+  const [{ secret }] = await sql("select secret from private.cron_secret");
+  return (await request.post(address, { headers: { authorization: `Bearer ${secret}` } })).json();
+}
 
 test("Notification: চালু, পরীক্ষা, সময়মতো reminder, logout-এ বন্ধ", async ({ page, request }) => {
   const open = await fakePhone(page);
@@ -96,21 +100,23 @@ test("Notification: চালু, পরীক্ষা, সময়মতো r
   expect((await pushed()).map(({ body }) => open(body).body)).toEqual(["Notification কাজ করছে।"]);
 
   // Nobody else can start the sending.
-  expect((await request.post("/api/cron/reminders")).status()).toBe(401);
-  expect((await request.get("/api/cron/daily", { headers: { authorization: "Bearer x" } })).status()).toBe(401);
+  for (const token of ["", "x", "0".repeat(64)]) {
+    expect((await request.post("/api/cron", { headers: { authorization: `Bearer ${token}` } })).status()).toBe(401);
+  }
+  expect(await sql("select site_url from public.push_setup")).toEqual([{ site_url: new URL(page.url()).origin }]);
 
   await sql(`insert into public.tasks (user_id, title, due_on, due_time)
     select user_id, 'ছাতা কেনা', (now() at time zone 'Asia/Dhaka')::date, (now() at time zone 'Asia/Dhaka')::time from private.app_owner`);
   await sql(`insert into public.tasks (user_id, title, due_on, due_time)
     select user_id, 'অনেক পরে', '2099-01-01', '10:00' from private.app_owner`);
-  const run = async () => (await request.post("/api/cron/reminders", { headers: CRON })).json();
+  const run = () => cron(request);
   expect(await run()).toEqual({ sent: 1 });
   expect(await run()).toEqual({ sent: 0 });
   expect(open((await pushed()).at(-1)!.body)).toMatchObject({ title: "ছাতা কেনা", url: "/tasks" });
 
-  const daily = async () => (await request.get("/api/cron/daily", { headers: CRON })).json();
-  expect(await daily()).toEqual({ daily: true, reminders: 0 });
-  expect(await daily()).toEqual({ daily: false, reminders: 0 });
+  const morning = () => cron(request, "/api/cron?morning=1");
+  expect(await morning()).toEqual({ sent: 1 });
+  expect(await morning()).toEqual({ sent: 0 });
   expect(open((await pushed()).at(-1)!.body).body).toBe("১টা কাজ আজ।");
 
   // The service is down for a minute: the reminder is not lost.
@@ -134,7 +140,7 @@ test("App মুছে ফেলা ফোন তালিকা থেকে �
   await expect(page.getByRole("button", { name: "একটা পাঠিয়ে দেখুন" })).toBeVisible();
   await sql("insert into public.tasks (user_id, title, due_on) select user_id, 'x', (now() at time zone 'Asia/Dhaka')::date from private.app_owner");
   await fetch(`${SERVICES}/test/push-status`, { method: "POST", body: "410" });
-  await request.get("/api/cron/daily", { headers: CRON });
+  await cron(request, "/api/cron?morning=1");
   expect(await sql("select 1 from public.push_subscriptions")).toEqual([]);
 });
 

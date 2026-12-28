@@ -56,6 +56,8 @@ const seed: Record<string, string> = {
   reminders: `insert into public.reminders (user_id, source_type, remind_at) values ('${OWNER.id}', 'daily', now())`,
   push_subscriptions: `insert into public.push_subscriptions (user_id, endpoint, p256dh, auth)
     values ('${OWNER.id}', 'https://web.push.apple.com/x', '${"A".repeat(87)}', '${"A".repeat(22)}')`,
+  push_setup: `insert into public.push_setup (user_id, public_key, private_key, site_url)
+    values ('${OWNER.id}', '${"A".repeat(87)}', '${"A".repeat(43)}', 'https://x.example')`,
   chat_threads: `insert into public.chat_threads (id, user_id, title) values ('${id(6)}', '${OWNER.id}', 'x')`,
   chat_messages: `insert into public.chat_messages (id, user_id, thread_id, role, content)
     values ('${id(7)}', '${OWNER.id}', '${id(6)}', 'user', 'x')`,
@@ -100,15 +102,33 @@ describe("PRD section 10: 2FA ছাড়া কোনো table বা file প
     expect(rows).toEqual([]);
   });
 
-  it("কোনো view বা function RLS এড়িয়ে যায় না, আর login ছাড়া কোনো function চলে না", async () => {
+  it("কোনো view বা function RLS এড়িয়ে যায় না, আর login ছাড়া শুধু cron-এর দুটো function ডাকা যায়", async () => {
     const { rows } = await db.query(
       `select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
        where n.nspname = 'public' and (p.prosecdef or has_function_privilege('anon', p.oid, 'execute'))
        union all
        select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
-       where n.nspname = 'public' and c.relkind in ('v', 'm')`,
+       where n.nspname = 'public' and c.relkind in ('v', 'm') order by 1`,
     );
-    expect(rows).toEqual([]);
+    expect(rows.map((row) => (row as { proname: string }).proname)).toEqual(["finish_push", "start_push"]);
+  });
+
+  it("Cron-এর function ঠিক secret ছাড়া কিছুই দেয় না, কিছুই মোছে না, আর secret কেউ পড়তে পারে না", async () => {
+    const anyone: Caller = { role: "anon" };
+    const [{ secret }] = (await db.query<{ secret: string }>("select secret from private.cron_secret")).rows;
+    expect(secret).toMatch(/^[0-9a-f]{64}$/);
+    const start = (token: string | null) =>
+      runAs(db, anyone, async (tx) => (await tx.query<{ job: object | null }>("select public.start_push($1, false) as job", [token])).rows[0].job);
+    for (const wrong of [null, "", "0".repeat(64), secret.slice(1)]) expect(await start(wrong)).toBeNull();
+    const devices = () => db.query("select id from public.push_subscriptions");
+    const ids = (await devices()).rows.map((row) => (row as { id: string }).id);
+    await runAs(db, anyone, (tx) => tx.query("select public.finish_push($1, $2, $2)", ["0".repeat(64), ids]));
+    expect((await devices()).rows).toHaveLength(1);
+    expect(await start(secret)).toMatchObject({ keys: { site_url: "https://x.example" }, devices: [{ id: ids[0] }] });
+    for (const [, caller] of [["Admin", ownerWith2fa] as const, ...blocked]) {
+      await expect(runAs(db, caller, (tx) => tx.query("select * from private.cron_secret"))).rejects.toThrow(/permission denied/);
+    }
+    await expect(runAs(db, ownerWith2fa, (tx) => tx.query("select public.start_push('x', true)"))).rejects.toThrow(/permission denied/);
   });
 
   it("Admin 2FA সহ সব table ও file পড়তে পারে", async () => {

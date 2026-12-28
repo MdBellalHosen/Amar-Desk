@@ -30,7 +30,7 @@
 
 - Node.js 22 LTS বা নতুন
 - GitHub, Vercel, Supabase ও Groq account (চারটিই free)
-- iPhone-এ iOS 16.4 বা নতুন। Face ID দিয়ে vault খুলতে iOS 18.4 বা নতুন
+- iPhone-এ iOS 16.4 বা নতুন। Face ID দিয়ে vault খুলতে iOS 18.4 বা নতুন, Face ID lock-এ এটা লাগে না
 - একটি authenticator app
 
 শুরুর আগে GitHub, Vercel, Supabase ও Gmail-এ 2FA চালু করুন। GitHub repo **private** রাখুন।
@@ -79,7 +79,7 @@ npx supabase start    # প্রথমবার বড় download, পরে �
 npx supabase status   # URL ও Publishable key আবার দেখতে
 ```
 
-1. `npm run keys` চালান। এটা `.env.local` বানিয়ে Supabase-এর ঠিকানা আর সব key নিজে বসিয়ে দেয়। শুধু Groq key হাতে বসাতে হয়।
+1. `npm run keys` চালান। এটা `.env.local` বানিয়ে Supabase-এর ঠিকানা আর publishable key নিজে বসিয়ে দেয়। শুধু Groq key হাতে বসাতে হয়।
 2. `http://127.0.0.1:54323` খুলে Authentication → Users থেকে নিজের user যোগ করুন (password অন্তত ১২ অক্ষর), তারপর SQL Editor-এ ২ নম্বর ধাপের `app_owner`-এর SQL চালান। Sign-up আগে থেকেই বন্ধ।
 3. নতুন version নামানোর পর `npx supabase db push` চালান। এখানে `--remote` লাগবে না।
 
@@ -99,25 +99,23 @@ cp .env.example .env.local
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Database, login ও file |
 | `GROQ_API_KEY` | AI Chat। `AI_MODEL`, `AI_DAILY_REQUEST_LIMIT` ও `AI_BASE_URL` না দিলেও চলে |
-| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Notification। `VAPID_SUBJECT`-এ আসল email দিন, না হলে Apple নেয় না |
-| `CRON_SECRET`, `SUPABASE_SECRET_KEY` | সময়মতো reminder পাঠানো |
 
 `NEXT_PUBLIC_` দিয়ে শুরু নয় এমন কোনো মান browser-এ যায় না। নাম বদলে `NEXT_PUBLIC_` বসাবেন না।
 
-Key বানানো:
+নিজে বসিয়ে নেওয়া:
 
 ```bash
-npm run keys   # VAPID key তিনটা ও CRON_SECRET বানিয়ে .env.local-এ বসায়, কিছু দেখায় না
+npm run keys   # Docker-এর Supabase থেকে ঠিকানা ও key নিয়ে .env.local-এ বসায়, কিছু দেখায় না
 ```
 
 **Online-এর জন্য আলাদা file:** Docker দিয়ে চালালে `.env.local`-এ আপনার PC-র ঠিকানা থাকে, সেটা Vercel-এ কাজ করবে না। Online-এর মান রাখুন `.env.online`-এ:
 
 ```bash
-npm run keys:online    # .env.online বানায়, Groq key আর email .env.local থেকে নেয়
+npm run keys:online    # .env.online বানায়, Groq key .env.local থেকে নেয়
 npm run check:online   # সব বসেছে কি না, sign-up বন্ধ কি না, table আছে কি না
 ```
 
-Supabase-এর URL, publishable key আর secret key তিনটা dashboard থেকে নিয়ে `.env.online`-এ নিজে বসান। এই file-ও Git-এ যায় না।
+Supabase-এর URL আর publishable key dashboard থেকে নিয়ে `.env.online`-এ নিজে বসান। এই file-ও Git-এ যায় না।
 
 Groq key নিন [console.groq.com](https://console.groq.com) থেকে, আর সেখানকার Data Controls-এ **Zero Data Retention** চালু করুন। Card দেবেন না, free plan-ই যথেষ্ট।
 
@@ -139,9 +137,8 @@ npm run dev
 1. Vercel-এ Add New → Project, তারপর এই GitHub repo-টা import করুন।
 2. Deploy চাপার আগে Environment Variables-এ **Import .env** চেপে `.env.online` file-টা দিন। পরে কোনোটা বদলালে আবার deploy করতে হয়।
 3. Supabase-এর Authentication → URL Configuration-এ একই URL যোগ করুন।
-4. **সকালের message:** `vercel.json`-এ লেখা আছে, নিজে থেকেই চালু হয়। বাংলাদেশ সময় সকাল ৭:০০ থেকে ৭:৫৯-এর মধ্যে দিনে একবার আসে। Hobby plan-এ এর চেয়ে ঘন cron দিলে deploy fail করবে।
-5. **ঠিক সময়ের reminder:** `supabase/cron.sql` খুলে দুই জায়গায় নিজের Vercel URL আর `CRON_SECRET` বসিয়ে Supabase-এর SQL Editor-এ একবার চালান। এরপর database প্রতি মিনিটে নিজে দেখে, আর পাঠানোর কিছু থাকলে তবেই app-কে ডাকে। বদলানো file-টা Git-এ দেবেন না।
-6. **মিলিয়ে দেখা:** `npm run check:online -- https://আপনার-app.vercel.app` চালান। Site খোলে কি না, আর Vercel-এর key ঠিক বসেছে কি না বলে দেবে।
+4. **Notification:** আলাদা কিছু করতে হয় না। Migration বসালে reminder-এর cron নিজে থেকে চালু হয়, আর ফোন থেকে notification চালু করলেই পাঠানো শুরু হয়।
+5. **মিলিয়ে দেখা:** `npm run check:online -- https://আপনার-app.vercel.app` চালান। Site খোলে কি না, আর Vercel-এর key ঠিক বসেছে কি না বলে দেবে।
 
 ### 6. iPhone-এ install
 
@@ -149,36 +146,51 @@ npm run dev
 2. Share → **Add to Home Screen** → Add।
 3. Home Screen-এর icon থেকে app খুলে login করুন।
 4. Settings → "Notification চালু করুন", তারপর "একটা পাঠিয়ে দেখুন" চাপুন। Notification শুধু Home Screen থেকে খোলা app-এ কাজ করে।
+5. Settings → "Face ID lock চালু করুন"। এরপর app খুললেই মুখ চাইবে।
 
 ## Folder structure
 
 ```text
 src/
   app/
-    (auth)/            login, 2FA, setup wizard
+    (auth)/            login, 2FA, setup wizard, lock screen
     (app)/             dashboard, vault, documents, money, ...
     api/chat/          AI chat
-    api/cron/          সকালের message ও reminder
+    api/cron/          সকালের message ও reminder, ডাকে শুধু database
     manifest.ts        PWA manifest
   proxy.ts             session refresh ও login check
   components/          UI, chart, animation
   features/            প্রতিটি module-এর code
   lib/
     crypto/            vault encryption
-    auth/              কে কোন page দেখতে পারে
+    auth/              কে কোন page দেখতে পারে, Face ID lock
     supabase/          server client
     ai/                AI service-এর সঙ্গে কথা, গোপন লেখা ধরা
     push/              notification পাঠানো
 public/                icon, sw.js, offline page, pdfjs/ (build-এ নিজে তৈরি হয়)
 scripts/               Supabase যাচাই
 supabase/migrations/   table ও database rule
-supabase/cron.sql      reminder-এর cron, একবার হাতে চালাতে হয়
 tests/                 unit, security, end-to-end
 ```
 
+## Notification কীভাবে চলে
+
+- কোনো key হাতে বসাতে হয় না। প্রথমবার "Notification চালু করুন" চাপলে app নিজের VAPID key বানিয়ে database-এ রাখে।
+- Database প্রতি মিনিটে নিজে দেখে পাঠানোর কিছু আছে কি না, থাকলে তবেই app-কে ডাকে। সকালের message আসে বাংলাদেশ সময় সকাল ৭টায়।
+- App-কে ডাকার গোপন code-ও database নিজে বানায়। সেটা কোনো login দিয়ে পড়া যায় না, Admin-এর login দিয়েও না।
+- Address বদলালে (যেমন নিজের domain নিলে) নতুন ঠিকানা থেকে আবার "Notification চালু করুন" চাপুন।
+
+## Face ID lock
+
+- Settings থেকে চালু করলে app খুলতে মুখ বা আঙুল লাগে। প্রতিটা device-এ আলাদা করে চালু করতে হয়, শুরুতে বন্ধ থাকে।
+- App ছেড়ে গেলেই lock হয়, আর app switcher-এ page-এর বদলে সবুজ পর্দা দেখায়। ১ মিনিটের মধ্যে ফিরলে আর মুখ চায় না।
+- Face ID না মিললে iPhone নিজের passcode চায়। তাতেও না হলে "Password দিয়ে ঢুকুন" চেপে password আর 2FA দিয়ে ঢোকা যায়।
+- **যা আটকায়:** কেউ আপনার খোলা ফোন হাতে নিয়ে app খুললে। **যা আটকায় না:** যে ফোনের passcode জানে, বা browser-এর cookie চুরি করতে পারে। Data-র আসল পাহারা login, 2FA আর vault-এর encryption।
+- Vault-এর নিজের তালা আলাদা থাকে, app খুললেও vault খোলে না।
+
 ## Face ID দিয়ে vault খোলা
 
-- Vault খুলে নিচের "Face ID দিয়ে খোলা" চাপুন, master password দিন, তারপর Face ID। iPhone-এ iOS 18.4 বা নতুন লাগবে।
+- এটা উপরের Face ID lock থেকে আলাদা। Vault খুলে নিচের "Face ID দিয়ে খোলা" চাপুন, master password দিন, তারপর Face ID। iPhone-এ iOS 18.4 বা নতুন লাগবে।
 - Master password আর recovery key আগের মতোই কাজ করবে। Face ID শুধু আরেকটা চাবি, তাই master password ভুলে যাওয়া চলবে না।
 - Face ID না মিললে iPhone নিজের passcode চায়। তাই যে আপনার ফোনের passcode জানে, সে vault-ও খুলতে পারবে। এটা না চাইলে Face ID চালু করবেন না।
 - চাবিটা app-এর ঠিকানার সঙ্গে বাঁধা। `localhost`-এ চালু করলে Vercel-এর ঠিকানায় আবার আলাদা করে চালু করতে হবে।
@@ -204,7 +216,7 @@ tests/                 unit, security, end-to-end
 1. প্রতিটি নতুন table-এ Row Level Security ও PRD 6.3-এর policy থাকতে হবে।
 2. Vault data ও Locked document browser-এ encrypt হয়ে তবেই বাইরে যাবে। Encrypt করার code শুধু `src/lib/crypto`-তে থাকবে।
 3. Vault, Locked document ও Journal-এর জন্য AI tool বানানো নিষেধ।
-4. `SUPABASE_SECRET_KEY` শুধু `api/cron`-এ ব্যবহার হবে।
+4. Supabase-এর secret key এই app কোথাও ব্যবহার করে না। ওটা সব rule পার হয়ে যায়, তাই Vercel বা `.env` file-এ বসাবেন না।
 5. Password, key বা decrypted data log করা নিষেধ।
 6. Bank PIN, CVV ও OTP vault-এ রাখবেন না।
 7. Supabase, Vercel, GitHub ও Gmail-এর password-এর আরেকটি copy এই app-এর বাইরে রাখুন।
@@ -259,7 +271,7 @@ Supabase Free-তে automatic backup-এর ওপর ভরসা করা �
 | App হঠাৎ database পায় না | Supabase dashboard-এ project paused কি না দেখে Restore চাপুন |
 | AI বলছে limit শেষ | দৈনিক সীমা শেষ। পরে চেষ্টা করুন বা `AI_MODEL` বদলান |
 | Notification আসে না | App Home Screen থেকে খুলুন, iPhone Settings → Notifications দেখুন, তারপর app-এর Settings থেকে "একটা পাঠিয়ে দেখুন" চাপুন |
-| পরীক্ষারটা আসে, reminder আসে না | `supabase/cron.sql` চালানো হয়েছে কি না দেখুন। SQL Editor-এ `select * from net._http_response order by created desc limit 5;` চালিয়ে উত্তর 200 কি না দেখুন। 401 মানে `CRON_SECRET` মেলেনি |
+| পরীক্ষারটা আসে, reminder আসে না | SQL Editor-এ `select status_code, error_msg, created from net._http_response order by created desc limit 5;` চালান। উত্তর 200 হওয়ার কথা। 401 হলে app আর database আলাদা project-এর। কোনো row না থাকলে `select jobname, active from cron.job;` দেখুন, তিনটা `amar-desk-` job থাকার কথা |
 | বড় file upload হয় না | File সরাসরি Supabase Storage-এ যাচ্ছে কি না দেখুন, Vercel route দিয়ে নয় |
 | 2FA ফোন হারিয়েছে | দ্বিতীয় TOTP factor দিয়ে login করে Settings থেকে পুরনোটা বাদ দিন। দ্বিতীয়টা না থাকলে Supabase dashboard থেকে factor মুছুন |
 
@@ -267,5 +279,5 @@ Supabase Free-তে automatic backup-এর ওপর ভরসা করা �
 
 1. **Phase 0:** Login, 2FA, database rule, layout, PWA
 2. **Phase 1:** Dashboard, Vault, Documents, Attendance, Balance, Analytics, Tasks, Notes, Search, Backup, Settings
-3. **Phase 2:** AI Chat, Budget, Loans, Bills, Calendar, Projects, Expiry, Face ID unlock
+3. **Phase 2:** AI Chat, Budget, Loans, Bills, Calendar, Projects, Expiry, Face ID unlock ও lock
 4. **Phase 3:** Goals, Habits, Journal, Contacts, Bookmarks, Learning

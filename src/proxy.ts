@@ -1,5 +1,15 @@
 import { type CookieOptions, createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
+import {
+  CHALLENGE_COOKIE,
+  CHALLENGE_HEADER,
+  hasLock,
+  isLocked,
+  lockCookie,
+  newChallenge,
+  OPEN_COOKIE,
+  OPEN_SECONDS,
+} from "@/lib/auth/lock";
 import { type Access, redirectFor } from "@/lib/auth/routes";
 import { contentSecurityPolicy } from "@/lib/csp";
 import { supabaseEnv } from "@/lib/env";
@@ -29,7 +39,10 @@ export async function proxy(request: NextRequest) {
     },
   });
   const { data } = await supabase.auth.getClaims();
-  const access: Access = !data?.claims ? "none" : data.claims.aal === "aal2" ? "aal2" : "aal1";
+  const signedIn = !data?.claims ? "none" : data.claims.aal === "aal2" ? "aal2" : "aal1";
+  const isAction = request.method === "POST" && request.headers.has("next-action");
+  const locked = isLocked(request.cookies, request.method === "GET" ? "visit" : "action");
+  const access: Access = signedIn === "aal2" && locked ? "locked" : signedIn;
 
   const nonce = btoa(crypto.randomUUID());
   const csp = contentSecurityPolicy(nonce, {
@@ -39,9 +52,9 @@ export async function proxy(request: NextRequest) {
   });
 
   // Server actions check the session themselves and redirect in a way the page can follow.
-  const isAction = request.method === "POST" && request.headers.has("next-action");
   const target = isAction ? null : redirectFor(request.nextUrl.pathname, access);
 
+  const challenge = access === "locked" && !target && !isAction ? newChallenge() : null;
   let response: NextResponse;
   if (target) {
     response = NextResponse.redirect(new URL(target, request.url), 303);
@@ -49,6 +62,8 @@ export async function proxy(request: NextRequest) {
     const headers = new Headers(request.headers);
     headers.set("x-nonce", nonce);
     headers.set("content-security-policy", csp);
+    headers.delete(CHALLENGE_HEADER);
+    if (challenge) headers.set(CHALLENGE_HEADER, challenge);
     response = NextResponse.next({ request: { headers } });
   }
 
@@ -57,11 +72,14 @@ export async function proxy(request: NextRequest) {
   for (const { name, value, options } of refreshed) {
     response.cookies.set(name, value, hardened(options));
   }
+  if (challenge) response.cookies.set(CHALLENGE_COOKIE, challenge, lockCookie(OPEN_SECONDS));
+  // Actions may close or remove the lock themselves, so only a visit keeps it open.
+  if (access === "aal2" && !isAction && hasLock(request.cookies)) response.cookies.set(OPEN_COOKIE, "1", lockCookie(OPEN_SECONDS));
   return response;
 }
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|icons/|pdfjs/|sw\\.js$|offline\\.html$|api/cron/|manifest\\.webmanifest$|favicon\\.ico$).*)",
+    "/((?!_next/static|_next/image|icons/|pdfjs/|sw\\.js$|offline\\.html$|api/cron$|manifest\\.webmanifest$|favicon\\.ico$).*)",
   ],
 };

@@ -38,7 +38,7 @@
 | Service | বর্তমান সীমা | Design-এ প্রভাব |
 |---|---|---|
 | Vercel Function | Request body 4.5 MB, সময় সর্বোচ্চ 300 সেকেন্ড | File browser থেকে সরাসরি Supabase Storage-এ যাবে, Vercel হয়ে নয় |
-| Vercel Cron (Hobby) | দিনে একবার, নির্ধারিত ঘণ্টার যেকোনো মিনিটে | Vercel Cron শুধু সকালের summary পাঠাবে। ঠিক সময়ের reminder চালাবে Supabase Cron |
+| Vercel Cron (Hobby) | দিনে একবার, নির্ধারিত ঘণ্টার যেকোনো মিনিটে | ব্যবহার হবে না। সকালের summary আর ঠিক সময়ের reminder দুটোই চালাবে Supabase Cron |
 | Supabase database | 500 MB | লেখা ও হিসাবের জন্য যথেষ্ট |
 | Supabase Storage | 1 GB, মাসে 5 GB egress | ছবি upload-এর আগে compress হবে, storage meter থাকবে |
 | Supabase pause | এক সপ্তাহ database activity খুব কম হলে project pause হয় | প্রতিদিনের cron database query চালাবে। এতে pause-এর ঝুঁকি কমে, তবে নিশ্চয়তা নেই |
@@ -185,7 +185,7 @@ flowchart LR
 | M10 | Weekly, monthly, yearly cycle। "Paid" চাপলে expense হয় ও পরের তারিখ বসে |
 | M11 | লক্ষ্য, শেষ তারিখ, অগ্রগতি, মাসে কত লাগবে |
 | M12 | Today, Upcoming, Done view। Recurring task ও swipe করে শেষ করা |
-| M13 | Task, bill, মেয়াদ ও class এক calendar-এ। একই reminder দুইবার যায় না |
+| M13 | Task, bill, মেয়াদ ও class এক calendar-এ। একই reminder দুইবার যায় না। Notification চালু করতে কোনো key হাতে বসাতে হয় না |
 | M14 | Autosave, checklist, pin, tag, search |
 | M15 | Todo, Doing, Done board। GitHub ও live link |
 | M16 | Daily বা সাপ্তাহিক habit, current ও best streak |
@@ -196,7 +196,7 @@ flowchart LR
 | M21 | ৩০, ৭ ও ১ দিন আগে reminder |
 | M22 | সব module-এ search। Vault-এর ফল শুধু unlock থাকলে, এবং browser-এর ভেতরেই |
 | M23 | এক tap-এ encrypted backup ও restore test। সাপ্তাহিক reminder |
-| M24 | Password বদল, 2FA, অন্য device থেকে logout, theme, Activity Log |
+| M24 | Password বদল, 2FA, অন্য device থেকে logout, theme, Activity Log, Face ID lock |
 
 ## 6. Login ও security
 
@@ -215,7 +215,8 @@ flowchart LR
 - Session cookie server থেকে `Secure`, `HttpOnly`, `SameSite=Lax`। তাই browser সরাসরি database ডাকবে না: data যাবে Next.js server হয়ে, আর file upload হবে server থেকে পাওয়া স্বল্পমেয়াদি signed upload URL দিয়ে।
 - কড়া Content Security Policy। Vault page-এ কোনো third-party script নয়।
 - Activity Log-এ login, vault unlock, export ও delete থাকবে, কিন্তু কোনো গোপন মান নয়।
-- `SUPABASE_SECRET_KEY` শুধু cron route ব্যবহার করবে।
+- `SUPABASE_SECRET_KEY` কোথাও ব্যবহার হবে না, কারণ ওটা সব rule পার হয়ে যায়। Cron app-কে ডাকে database-এর নিজের বানানো গোপন code দিয়ে, আর সেই code দিয়ে শুধু reminder পাঠানোর দুটো function চলে।
+- **Face ID lock (ঐচ্ছিক):** Settings থেকে প্রতিটা device-এ আলাদা চালু হয়। App ছেড়ে ১ মিনিটের বেশি গেলে বা নতুন করে খুললে মুখ বা আঙুল লাগবে, উত্তরটা server যাচাই করবে। না মিললে password ও 2FA দিয়ে ঢোকা যাবে। এটা হাতে ফোন পাওয়া মানুষকে আটকায়, data-র পাহারা login, 2FA ও encryption।
 
 ### 6.3 Database rule
 
@@ -317,6 +318,7 @@ Vault Key --AES-256-GCM--> প্রতিটি vault item, Journal, Locked fil
 | `chat_proposals` | message_id, kind, payload, status (waiting/saved/dismissed)। AI-এর বানানো card |
 | `ai_usage` | date, model, requests, tokens |
 | `push_subscriptions` | endpoint, p256dh, auth, device |
+| `push_setup` | public_key, private_key, site_url। Notification-এর VAPID key, প্রথমবার চালু করার সময় app বানায় |
 | `activity_log` | action, entity, device (গোপন মান ছাড়া)। শুধু যোগ ও পড়া যায়, বদলানো বা মোছা যায় না, তাই `updated_at` নেই |
 
 **Constraint:** `attendance_records (place_id, date, session_no)`, `budgets (category_id, month)`, `habit_logs (habit_id, date)`, `journal_entries (entry_date)`, `bookmarks (url)` ও `push_subscriptions (endpoint)` unique। `amount_minor > 0`। Locked document-এর আসল নাম `title`-এ নয়, encrypted metadata-তে থাকবে।
@@ -353,7 +355,8 @@ Vault Key --AES-256-GCM--> প্রতিটি vault item, Journal, Locked fil
 - [ ] 10 MB PDF iPhone থেকে upload হয়।
 - [ ] iPhone Home Screen থেকে install, login, push ও logout কাজ করে।
 - [ ] Backup থেকে খালি database-এ restore সফল হয়।
-- [ ] `SUPABASE_SECRET_KEY` ও `GROQ_API_KEY` browser bundle-এ নেই।
+- [ ] `GROQ_API_KEY` browser bundle-এ নেই, আর Supabase-এর secret key কোথাও নেই।
+- [ ] Face ID lock চালু থাকলে app ছেড়ে ১ মিনিট পরে ফিরলে মুখ চায়।
 
 ## 11. Phase
 
@@ -376,7 +379,6 @@ Vault Key --AES-256-GCM--> প্রতিটি vault item, Journal, Locked fil
 | সব TOTP factor হারানো | Supabase dashboard থেকে factor মুছে নতুন করে setup |
 | Master password ভুলে যাওয়া | কাগজে বা নিরাপদ জায়গায় recovery key |
 | 1 GB storage শেষ | Compression, storage meter, পুরনো file নামিয়ে মোছা |
-| Vercel cron feature বদলানো | Vercel Cron এখন legacy, ভবিষ্যতে Vercel Schedules-এ যেতে হবে |
 
 ## 13. আমার ধরে নেওয়া বিষয়
 
@@ -388,7 +390,6 @@ Vault Key --AES-256-GCM--> প্রতিটি vault item, Journal, Locked fil
 ## Appendix: Source
 
 - Vercel Function limits: https://vercel.com/docs/functions/limitations
-- Vercel Cron limits: https://vercel.com/docs/cron-jobs/usage-and-pricing
 - Vercel Hobby plan: https://vercel.com/docs/plans/hobby
 - Supabase pricing: https://supabase.com/pricing
 - Supabase project pausing: https://supabase.com/kb/faqs/platform/free-project-pausing

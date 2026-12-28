@@ -1,6 +1,6 @@
-import { type CDPSession, expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { addDays, addMonths, friendlyDate, monthOf, todayInDhaka } from "../../src/lib/dates";
-import { everythingOnTheServer, MASTER_PASSWORD, setUp, sheet, sql, SUPABASE, unlock, watchForErrors } from "./helpers";
+import { addFaceId, everythingOnTheServer, MASTER_PASSWORD, setUp, sheet, sql, SUPABASE, unlock, watchForErrors } from "./helpers";
 
 // Budget (M08), Loans (M09), Calendar (M13), Projects (M15), Expiry (M21) and Face ID (M03).
 
@@ -194,25 +194,6 @@ test("মেয়াদ আর Calendar: সব তারিখ এক জা�
   await page.getByRole("searchbox").fill("ollyex");
   await expect(page.getByRole("link", { name: /ollyex\.com/ })).toHaveAttribute("href", "/expiry");
 });
-
-/** Chromium's own stand-in for a phone with Face ID. */
-async function addFaceId(page: Page, prf: boolean): Promise<{ cdp: CDPSession; id: string }> {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("WebAuthn.enable");
-  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
-    options: {
-      protocol: "ctap2",
-      ctap2Version: "ctap2_1",
-      transport: "internal",
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: true,
-      automaticPresenceSimulation: true,
-      hasPrf: prf,
-    },
-  });
-  return { cdp, id: authenticatorId };
-}
 
 const openFaceSettings = async (page: Page) => {
   await page.goto("/vault");

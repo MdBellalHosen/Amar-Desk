@@ -1,4 +1,4 @@
-import { removeDevice, saveDevice } from "./actions";
+import { getPushKey, removeDevice, saveDevice } from "./actions";
 
 // The browser's half of notifications. iPhone gives these only to an app opened from the Home Screen.
 
@@ -25,16 +25,18 @@ const toBytes = (base64url: string) =>
   Uint8Array.from(atob(base64url.replaceAll("-", "+").replaceAll("_", "/")), (letter) => letter.charCodeAt(0));
 
 /** Has to run inside a tap: iPhone refuses to ask for permission at any other moment. */
-export async function turnOn(publicKey: string): Promise<{ error?: string }> {
+export async function turnOn(): Promise<{ error?: string }> {
   if ((await Notification.requestPermission()) !== "granted") {
     return { error: "অনুমতি দেওয়া হয়নি। iPhone Settings → Notifications → Amar Desk থেকে চালু করতে পারেন।" };
   }
   if (!(await navigator.serviceWorker.getRegistration())) {
     return { error: "Notification শুধু deploy করা app-এ কাজ করে, npm run dev-এ নয়।" }; // see client-setup.tsx
   }
+  const made = await getPushKey();
+  if ("error" in made) return made;
   const { pushManager } = await navigator.serviceWorker.ready;
   await (await pushManager.getSubscription())?.unsubscribe(); // it may belong to an older key
-  const subscription = await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toBytes(publicKey) });
+  const subscription = await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toBytes(made.key) });
   const result = await saveDevice(subscription.toJSON());
   if (result.error) await subscription.unsubscribe();
   else remember(subscription.endpoint);

@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { type Caller, createTestDb, OWNER, runAs } from "../support/db.mts";
@@ -125,37 +124,34 @@ describe("Reminder (M13)", () => {
     expect(await cron("select * from public.claim_daily()")).toEqual([]);
   });
 
-  it("supabase/cron.sql চলে, আর পাঠানোর কিছু থাকলে তবেই app-কে ডাকে", async () => {
-    // PGlite has no pg_cron, pg_net or Vault, so these stand in with the same names and arguments.
+  it("Cron app-কে ডাকে শুধু পাঠানোর কিছু থাকলে, আর সকালে একবার", async () => {
+    // PGlite has no pg_cron or pg_net, so these stand in with the same names and arguments.
     await db.exec(`
-      create schema cron; create schema net; create schema vault; create schema extensions;
-      create table cron.job (name text, schedule text, command text);
+      create schema cron; create schema net;
+      create table cron.job (name text primary key, schedule text, command text);
       create table cron.job_run_details (end_time timestamptz);
       create function cron.schedule(name text, schedule text, command text) returns bigint language sql as
         'insert into cron.job values (name, schedule, command) returning 1::bigint';
       create table net.calls (url text, headers jsonb);
       create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}',
         timeout_milliseconds int default 5000) returns bigint language sql as 'insert into net.calls values (url, headers) returning 1::bigint';
-      create table vault.decrypted_secrets (name text, decrypted_secret text);
-      create function vault.create_secret(secret text, name text) returns void language sql as
-        'insert into vault.decrypted_secrets values (name, secret)';`);
-    const script = await readFile(new URL("../../supabase/cron.sql", import.meta.url), "utf8");
-    await db.exec(script.replace(/^create extension.*$/gm, ""));
-    const jobs = (await db.query<{ command: string }>("select command from cron.job order by name")).rows;
-    const tick = async () => {
-      for (const job of jobs) await db.exec(job.command);
+      select private.schedule_push();`);
+    const tick = async (name: string) => {
+      const [{ command }] = (await db.query<{ command: string }>("select command from cron.job where name = $1", [name])).rows;
+      await db.exec(command);
+      return (await db.query<{ url: string; headers: object }>("delete from net.calls returning *")).rows;
     };
     await subscribe();
-    await tick();
-    expect((await db.query("select * from net.calls")).rows).toEqual([]);
     await task("- interval '1 minute'");
-    await tick();
-    expect((await db.query("select * from net.calls")).rows).toEqual([
-      {
-        url: "https://YOUR-APP.vercel.app/api/cron/reminders",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer YOUR_CRON_SECRET" },
-      },
-    ]);
+    expect(await tick("amar-desk-reminders")).toEqual([]); // notifications were never turned on
+    await run("insert into public.push_setup (public_key, private_key, site_url) values ($1, $2, 'https://x.example')", ["A".repeat(87), "A".repeat(43)]);
+    const [{ secret }] = (await db.query<{ secret: string }>("select secret from private.cron_secret")).rows;
+    const headers = { Authorization: `Bearer ${secret}` };
+    expect(await tick("amar-desk-reminders")).toEqual([{ url: "https://x.example/api/cron", headers }]);
+    await cron("select * from public.claim_reminders()");
+    expect(await tick("amar-desk-reminders")).toEqual([]);
+    expect(await tick("amar-desk-morning")).toEqual([{ url: "https://x.example/api/cron?morning=1", headers }]);
+    await tick("amar-desk-cron-cleanup");
   });
 });
 

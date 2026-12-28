@@ -23,7 +23,7 @@ const WHY: Partial<Record<State, string>> = {
   denied: "Notification বন্ধ করা আছে। iPhone Settings → Notifications → Amar Desk থেকে চালু করুন।",
 };
 
-export function NotificationSwitch({ publicKey }: { publicKey: string | null }) {
+export function NotificationSwitch() {
   const [now, setNow] = useState<{ state: State; endpoint?: string }>({ state: "checking" });
   const refresh = () => void look().then(setNow);
   useEffect(refresh, []);
@@ -37,16 +37,13 @@ export function NotificationSwitch({ publicKey }: { publicKey: string | null }) 
   });
   const test = useSubmit(sendTest, () => toast("পাঠানো হয়েছে, কয়েক সেকেন্ডে আসবে"));
 
-  if (!publicKey) {
-    return <p className="text-muted-foreground">চালু করতে README-র VAPID key-গুলো বসাতে হবে।</p>;
-  }
   return (
     <div className="space-y-3">
       <p className="text-muted-foreground">
         {WHY[now.state] ?? "সময় দেওয়া task, bill, ধার ও মেয়াদের শেষ তারিখ আর জন্মদিন মনে করিয়ে দেব, আর সকালে দিনের কাজের সংখ্যা।"}
       </p>
       {now.state === "off" && (
-        <Button size="sm" disabled={on.pending} onClick={() => on.submit(publicKey)}>
+        <Button size="sm" disabled={on.pending} onClick={() => on.submit(undefined)}>
           {on.pending ? "চালু হচ্ছে…" : "Notification চালু করুন"}
         </Button>
       )}

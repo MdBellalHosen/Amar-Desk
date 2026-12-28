@@ -17,6 +17,7 @@ describe("কোন অবস্থায় কোন page খোলে", () =>
     expect(redirectFor("/login", "none")).toBeNull();
     expect(redirectFor("/login", "aal1")).toBe("/verify");
     expect(redirectFor("/login", "aal2")).toBe("/");
+    expect(redirectFor("/lock", "aal2")).toBe("/");
   });
 
   it("password দেওয়ার পর শুধু 2FA বা setup খোলে", () => {
@@ -45,4 +46,11 @@ describe("Content Security Policy", () => {
 it("বাংলা সংখ্যায় লেখা code-ও চলে", () => {
   expect(toLatinDigits("১২৩ ৪৫৬")).toBe("123 456");
   expect(toBanglaDigits(14)).toBe("১৪");
+});
+
+it("Face ID lock বন্ধ থাকলে সব page lock-এ যায়, আর খোলার পর আগের জায়গায় ফেরে", () => {
+  expect(redirectFor("/", "locked")).toBe("/lock");
+  expect(redirectFor("/tasks", "locked")).toBe("/lock?to=%2Ftasks");
+  expect(redirectFor("/lock", "locked")).toBeNull();
+  expect(redirectFor("/lock", "none")).toBe("/login");
 });

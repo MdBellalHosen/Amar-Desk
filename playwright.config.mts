@@ -1,10 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
-import { generateVAPIDKeys } from "web-push";
 
 const APP = "http://localhost:3100";
 const FAKE_SUPABASE = "http://127.0.0.1:54399";
 const FAKE_SERVICES = "http://127.0.0.1:54398"; // the AI and the push services
-const vapid = generateVAPIDKeys();
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -27,14 +25,9 @@ export default defineConfig({
       env: {
         NEXT_PUBLIC_SUPABASE_URL: FAKE_SUPABASE,
         NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
-        SUPABASE_SECRET_KEY: "sb_secret_test",
         GROQ_API_KEY: "test-key",
         AI_BASE_URL: `${FAKE_SERVICES}/openai/v1`,
         AI_DAILY_REQUEST_LIMIT: "12",
-        NEXT_PUBLIC_VAPID_PUBLIC_KEY: vapid.publicKey,
-        VAPID_PRIVATE_KEY: vapid.privateKey,
-        VAPID_SUBJECT: "mailto:owner@example.com",
-        CRON_SECRET: "cron-secret-for-tests",
         NODE_OPTIONS: "--import ./tests/support/redirect-push.mjs",
       },
     },

@@ -5,11 +5,12 @@ import type { ReactNode } from "react";
 import { PageTitle } from "@/components/page-title";
 import { ActivityList } from "@/features/activity/activity-list";
 import { getActivity } from "@/features/activity/queries";
+import { LockSwitch } from "@/features/lock/lock-switch";
 import { NotificationSwitch } from "@/features/notifications/notification-switch";
 import { AuthenticatorList, LoginPassword, OtherDevices } from "@/features/settings/security-forms";
 import { ThemePicker } from "@/features/shell/theme-picker";
+import { hasLock } from "@/lib/auth/lock";
 import { listAuthenticators, requireAdmin } from "@/lib/auth/session";
-import { pushEnv } from "@/lib/push/send";
 import { asTheme, THEME_COOKIE } from "@/lib/theme";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -25,7 +26,10 @@ export default async function SettingsPage() {
         <ThemePicker current={asTheme(store.get(THEME_COOKIE)?.value)} />
       </Section>
       <Section id="notifications" title="Notification" inset>
-        <NotificationSwitch publicKey={pushEnv()?.publicKey ?? null} />
+        <NotificationSwitch />
+      </Section>
+      <Section id="lock" title="Face ID lock" inset>
+        <LockSwitch on={hasLock(store)} />
       </Section>
       <Section id="ai" title="AI Chat" inset>
         <p className="text-muted-foreground">AI আপনার কোন data দেখতে পারবে, শুধু আপনি ঠিক করেন।</p>
